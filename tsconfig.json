@@ -1,0 +1,44 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@audio/*": ["src/audio/*"],
+      "@modules/*": ["src/modules/*"],
+      "@calibration/*": ["src/calibration/*"],
+      "@progression/*": ["src/progression/*"],
+      "@storage/*": ["src/storage/*"],
+      "@ui/*": ["src/ui/*"],
+      "@diagnostic/*": ["src/diagnostic/*"],
+      "/wasm/*": ["public/wasm/*"],
+      "/src/*": ["src/*"]
+    }
+  },
+  "include": ["src"],
+  "exclude": [
+    "src/audio/worklets",
+    "src/audio/worklets/**/*",
+    "src/audio/worklets/**",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/**/*.spec.ts",
+    "src/**/*.spec.tsx",
+    "src/test/**/*"
+  ],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}

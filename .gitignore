@@ -1,0 +1,67 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+src/audio/dsp/rust/target/
+*.local
+
+# WASM build outputs (prebuilt browser assets in public/wasm/ are committed)
+src/audio/types.d.ts
+src/audio/types.d.ts.map
+src/audio/types.js
+src/audio/types.js.map
+src/audio/worklets/*.js
+src/audio/worklets/*.wasm
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Testing
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# TypeScript cache
+*.tsbuildinfo
+
+# Misc
+*.tgz
+.cache/
+
+# Local issue/spec archive (GitHub Issues is the canonical tracker)
+.scratch/
+
+# Hosting-provider files kept locally until a host is selected
+netlify.toml
+vercel.json
+public/_headers
+public/_redirects

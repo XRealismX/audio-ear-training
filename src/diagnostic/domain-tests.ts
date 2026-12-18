@@ -1,0 +1,548 @@
+/**
+ * Domain test specifications for the diagnostic battery.
+ *
+ * Each of the 7 domains defines:
+ *  - which progression engine it uses (QUEST / Staircase / AFC-3) and the
+ *    guess rate implied by its interaction mode
+ *  - a deterministic exercise generator: (level, seed) -> DiagnosticExercise
+ *  - level -> physical JND mapping (higher level = harder = smaller JND)
+ *  - response validation
+ *
+ * Level convention (shared with @progression): level in [0,1], HIGHER = HARDER.
+ */
+
+import type { DifficultyParams, TrainingDomain, UserResponse } from '@/audio/types';
+import type { EngineType } from '@/progression/types';
+import { mulberry32 } from '@/progression/rng';
+
+// ============================================================================
+// Types
+// ============================================================================
+
+export type InteractionMode = 'ab' | 'afc3';
+export type DiagnosticInterval = 'A' | 'B' | '1' | '2' | '3';
+
+const DIAGNOSTIC_INTERVALS: Record<InteractionMode, readonly DiagnosticInterval[]> = {
+  ab: ['A', 'B'],
+  afc3: ['1', '2', '3'],
+};
+
+export function diagnosticIntervals(mode: InteractionMode): readonly DiagnosticInterval[] {
+  return DIAGNOSTIC_INTERVALS[mode];
+}
+
+export interface PhysicalJND {
+  value: number;
+  unit: string;
+  label: string;
+}
+
+export interface DiagnosticExercise {
+  domain: TrainingDomain;
+  seed: number;
+  level: number;
+  interactionMode: InteractionMode;
+  /** Physical stimulus parameters (human-readable for the UI). */
+  stimulus: Record<string, number | string>;
+  /** 'A' | 'B' for ab mode, '1' | '2' | '3' for afc3. */
+  correctAnswer: DiagnosticInterval;
+  /** Perceptual description of the reference interval. */
+  referenceDescription: string;
+  /** Perceptual description of the changed interval(s). */
+  testDescription: string;
+}
+
+export interface DomainTestSpec {
+  domain: TrainingDomain;
+  name: string;
+  description: string;
+  engineType: EngineType;
+  /** Guess rate for the engine's psychometric model. */
+  guessRate: number;
+  interactionMode: InteractionMode;
+  /** Rough information weight — higher = more foundational, tested earlier. */
+  informationGain: number;
+  /** Estimated minutes to run this domain's block in the diagnostic. */
+  estimatedMinutes: number;
+  minTrials: number;
+  maxTrials: number;
+  convergenceSE: number;
+  /** Map a normalized level to a physical JND (delta magnitude). */
+  levelToPhysical: (level: number) => PhysicalJND;
+  /** Deterministically generate an exercise at a difficulty level. */
+  generateExercise: (
+    level: number,
+    seed: number,
+    difficulty?: DifficultyParams
+  ) => DiagnosticExercise;
+  /** Validate a user response against the exercise. */
+  checkResponse: (exercise: DiagnosticExercise, response: UserResponse) => boolean;
+}
+
+// ============================================================================
+// Shared helpers
+// ============================================================================
+
+function abExercise(
+  domain: TrainingDomain,
+  level: number,
+  seed: number,
+  stimulus: Record<string, number | string>,
+  referenceDescription: string,
+  testDescription: string
+): DiagnosticExercise {
+  const rng = mulberry32(seed);
+  // Randomize which interval (A or B) carries the change
+  const changedIsA = rng() < 0.5;
+  return {
+    domain,
+    seed,
+    level,
+    interactionMode: 'ab',
+    stimulus,
+    correctAnswer: changedIsA ? 'A' : 'B',
+    referenceDescription,
+    testDescription,
+  };
+}
+
+function afc3Exercise(
+  domain: TrainingDomain,
+  level: number,
+  seed: number,
+  stimulus: Record<string, number | string>,
+  referenceDescription: string,
+  testDescription: string
+): DiagnosticExercise {
+  const rng = mulberry32(seed);
+  const changedInterval = Math.floor(rng() * 3) + 1; // 1, 2 or 3
+  return {
+    domain,
+    seed,
+    level,
+    interactionMode: 'afc3',
+    stimulus,
+    correctAnswer: diagnosticIntervals('afc3')[changedInterval - 1],
+    referenceDescription,
+    testDescription,
+  };
+}
+
+function checkAB(exercise: DiagnosticExercise, response: UserResponse): boolean {
+  return response.type === 'ab-choice' && response.choice === exercise.correctAnswer;
+}
+
+function checkAFC3(exercise: DiagnosticExercise, response: UserResponse): boolean {
+  return response.type === 'forced-choice' && String(response.interval) === exercise.correctAnswer;
+}
+
+// ============================================================================
+// The 9 domain specs
+// ============================================================================
+
+const TIMBRE_DIAGNOSTIC_SOURCES = [
+  {
+    itemId: 'mic-placement:close-mic',
+    category: 'mic-placement',
+    stemId: 'close-mic',
+    label: 'Close microphone',
+  },
+  {
+    itemId: 'mic-placement:far-room',
+    category: 'mic-placement',
+    stemId: 'far-room',
+    label: 'Room microphone',
+  },
+  {
+    itemId: 'amp-sim:clean-warm',
+    category: 'amp-sim',
+    stemId: 'clean-warm',
+    label: 'Clean tube amp',
+  },
+  {
+    itemId: 'amp-sim:bright-lead',
+    category: 'amp-sim',
+    stemId: 'bright-lead',
+    label: 'High-gain amp',
+  },
+  {
+    itemId: 'synth-patch:warm-pad',
+    category: 'synth-patch',
+    stemId: 'warm-pad',
+    label: 'Warm pad',
+  },
+  {
+    itemId: 'synth-patch:bright-supersaw',
+    category: 'synth-patch',
+    stemId: 'bright-supersaw',
+    label: 'Supersaw',
+  },
+  {
+    itemId: 'instrument:instrument-piano',
+    category: 'instrument',
+    stemId: 'instrument-piano',
+    label: 'Piano',
+  },
+  {
+    itemId: 'instrument:instrument-drums',
+    category: 'instrument',
+    stemId: 'instrument-drums',
+    label: 'Drums',
+  },
+] as const;
+
+export const DOMAIN_TESTS: DomainTestSpec[] = [
+  {
+    domain: 'frequency',
+    name: 'Frequency Discrimination',
+    description: 'Parametric EQ JND at 1 kHz / 4 kHz / 8 kHz',
+    engineType: 'quest',
+    guessRate: 0.5, // 2AFC
+    interactionMode: 'ab',
+    informationGain: 1.0,
+    estimatedMinutes: 3,
+    minTrials: 10,
+    maxTrials: 30,
+    convergenceSE: 0.1,
+    levelToPhysical: (level) => ({
+      value: round2(6 * (1 - level) + 0.25),
+      unit: 'dB',
+      label: 'EQ gain JND',
+    }),
+    generateExercise: (level, seed) => {
+      const rng = mulberry32(seed ^ 0xf4e9);
+      const freqs = [1000, 4000, 8000];
+      const centerFreq = freqs[Math.floor(rng() * 3)];
+      const gainDb = 6 * (1 - level) + 0.25;
+      const q = 1 + rng() * 2;
+      const sign = rng() < 0.5 ? 1 : -1;
+      return abExercise(
+        'frequency',
+        level,
+        seed,
+        { centerFreq, gainDb: round2(sign * gainDb), q: round2(q) },
+        'Flat response (no EQ)',
+        `${sign > 0 ? 'boost' : 'cut'} of ${round2(Math.abs(sign * gainDb))} dB at ${centerFreq} Hz, Q=${round2(q)}`
+      );
+    },
+    checkResponse: checkAB,
+  },
+  {
+    domain: 'level',
+    name: 'Level / Loudness',
+    description: 'LUFS and true-peak level JND',
+    engineType: 'staircase',
+    guessRate: 0, // detection (same/different)
+    interactionMode: 'ab',
+    informationGain: 0.95,
+    estimatedMinutes: 2,
+    minTrials: 8,
+    maxTrials: 30,
+    convergenceSE: 0.08,
+    levelToPhysical: (level) => ({
+      value: round2(6 * (1 - level) + 0.1),
+      unit: 'dB',
+      label: 'LUFS JND',
+    }),
+    generateExercise: (level, seed) => {
+      const deltaDb = 6 * (1 - level) + 0.1;
+      return abExercise(
+        'level',
+        level,
+        seed,
+        { deltaDb: round2(deltaDb), targetLufs: -20 },
+        'Reference loudness (-20 LUFS)',
+        `${deltaDb > 0 ? 'Louder' : 'Quieter'} by ${round2(Math.abs(deltaDb))} dB`
+      );
+    },
+    checkResponse: checkAB,
+  },
+  {
+    domain: 'pitch',
+    name: 'Pitch Accuracy',
+    description: 'Cents deviation JND (tuning discrimination)',
+    engineType: 'staircase',
+    guessRate: 0,
+    interactionMode: 'ab',
+    informationGain: 0.9,
+    estimatedMinutes: 2,
+    minTrials: 8,
+    maxTrials: 30,
+    convergenceSE: 0.08,
+    levelToPhysical: (level) => ({
+      value: round2(100 * (1 - level) + 1),
+      unit: 'cents',
+      label: 'pitch JND',
+    }),
+    generateExercise: (level, seed) => {
+      const rng = mulberry32(seed ^ 0x9171c4);
+      const baseFreq = 200 + rng() * 800; // 200-1000 Hz
+      const cents = 100 * (1 - level) + 1;
+      const direction = rng() < 0.5 ? 1 : -1;
+      const detuned = baseFreq * Math.pow(2, (direction * cents) / 1200);
+      return abExercise(
+        'pitch',
+        level,
+        seed,
+        { baseFreq: round2(baseFreq), detunedFreq: round2(detuned), cents: round2(cents) },
+        `${round2(baseFreq)} Hz sine (in tune)`,
+        `${round2(detuned)} Hz sine (${round2(cents)} cents ${direction > 0 ? 'sharp' : 'flat'})`
+      );
+    },
+    checkResponse: checkAB,
+  },
+  {
+    domain: 'dynamics',
+    name: 'Dynamics Perception',
+    description: 'Compression threshold / ratio / attack / release JND',
+    engineType: 'staircase',
+    guessRate: 0,
+    interactionMode: 'ab',
+    informationGain: 0.85,
+    estimatedMinutes: 3,
+    minTrials: 8,
+    maxTrials: 30,
+    convergenceSE: 0.08,
+    levelToPhysical: (level) => ({
+      value: round2(12 * (1 - level) + 0.5),
+      unit: 'dB',
+      label: 'gain-reduction JND',
+    }),
+    generateExercise: (level, seed) => {
+      const rng = mulberry32(seed ^ 0xd9a2);
+      const grDb = 12 * (1 - level) + 0.5;
+      const ratio = 2 + rng() * 8;
+      const attack = 1 + rng() * 50;
+      const release = 50 + rng() * 1000;
+      return abExercise(
+        'dynamics',
+        level,
+        seed,
+        {
+          gainReductionDb: round2(grDb),
+          ratio: round2(ratio),
+          attackMs: round2(attack),
+          releaseMs: round2(release),
+        },
+        'Uncompressed signal',
+        `Compressed: ${round2(grDb)} dB gain reduction, ${round2(ratio)}:1, ${round2(attack)} ms attack, ${round2(release)} ms release`
+      );
+    },
+    checkResponse: checkAB,
+  },
+  {
+    domain: 'spatial',
+    name: 'Spatial Imaging',
+    description: 'Panning angle, stereo width, phase correlation JND (3AFC)',
+    engineType: 'afc',
+    guessRate: 1 / 3, // 3AFC
+    interactionMode: 'afc3',
+    informationGain: 0.8,
+    estimatedMinutes: 2,
+    minTrials: 10,
+    maxTrials: 40,
+    convergenceSE: 0.1,
+    levelToPhysical: (level) => ({
+      value: round2(60 * (1 - level) + 1),
+      unit: '°',
+      label: 'pan-angle JND',
+    }),
+    generateExercise: (level, seed) => {
+      const rng = mulberry32(seed ^ 0x5a07);
+      const panDegrees = 60 * (1 - level) + 1;
+      const direction = rng() < 0.5 ? -1 : 1; // L or R
+      return afc3Exercise(
+        'spatial',
+        level,
+        seed,
+        { panDegrees: round2(direction * panDegrees) },
+        'Center-panned source (0°)',
+        `Source panned ${round2(Math.abs(panDegrees))}° to the ${direction < 0 ? 'left' : 'right'}`
+      );
+    },
+    checkResponse: checkAFC3,
+  },
+  {
+    domain: 'spectral',
+    name: 'Spectral Balance',
+    description: 'Tilt EQ / shelf gain JND (broadband balance)',
+    engineType: 'staircase',
+    guessRate: 0,
+    interactionMode: 'ab',
+    informationGain: 0.75,
+    estimatedMinutes: 2,
+    minTrials: 8,
+    maxTrials: 30,
+    convergenceSE: 0.08,
+    levelToPhysical: (level) => ({
+      value: round2(8 * (1 - level) + 0.3),
+      unit: 'dB',
+      label: 'shelf/tilt JND',
+    }),
+    generateExercise: (level, seed) => {
+      const rng = mulberry32(seed ^ 0x5e17);
+      const shelfDb = 8 * (1 - level) + 0.3;
+      const highShelf = rng() < 0.5;
+      const freq = highShelf ? 6000 : 200;
+      return abExercise(
+        'spectral',
+        level,
+        seed,
+        { shelfDb: round2(shelfDb), type: highShelf ? 'highshelf' : 'lowshelf', freq },
+        'Flat spectral balance',
+        `${highShelf ? 'High' : 'Low'} shelf ${shelfDb > 0 ? 'boost' : 'cut'} of ${round2(Math.abs(shelfDb))} dB at ${freq} Hz`
+      );
+    },
+    checkResponse: checkAB,
+  },
+  {
+    domain: 'temporal',
+    name: 'Temporal Resolution',
+    description: 'Delay time / pre-delay JND',
+    engineType: 'quest',
+    guessRate: 0.5, // 2AFC
+    interactionMode: 'ab',
+    informationGain: 0.7,
+    estimatedMinutes: 2,
+    minTrials: 10,
+    maxTrials: 30,
+    convergenceSE: 0.1,
+    levelToPhysical: (level) => ({
+      value: round2(20 * (1 - level) + 0.2),
+      unit: 'ms',
+      label: 'delay-time JND',
+    }),
+    generateExercise: (level, seed) => {
+      const delayMs = 20 * (1 - level) + 0.2;
+      return abExercise(
+        'temporal',
+        level,
+        seed,
+        { delayMs: round2(delayMs) },
+        'No delay (dry signal)',
+        `Delayed copy at ${round2(delayMs)} ms`
+      );
+    },
+    checkResponse: checkAB,
+  },
+  {
+    domain: 'timbre',
+    name: 'Timbre & Source Identification',
+    description: 'Same/different source recognition with spaced categorical review',
+    engineType: 'fsrs',
+    guessRate: 0.5,
+    interactionMode: 'ab',
+    informationGain: 0.65,
+    estimatedMinutes: 2,
+    minTrials: 8,
+    maxTrials: 24,
+    convergenceSE: 0.12,
+    levelToPhysical: (level) => ({
+      value: round2(80 * (1 - level) + 5),
+      unit: '%',
+      label: 'source-variation JND',
+    }),
+    generateExercise: (level, seed, difficulty = {}) => {
+      const rng = mulberry32(seed ^ 0x71b3);
+      const scheduled = TIMBRE_DIAGNOSTIC_SOURCES.find(
+        (source) => source.itemId === difficulty.itemId
+      );
+      const source =
+        scheduled ??
+        TIMBRE_DIAGNOSTIC_SOURCES[Math.floor(rng() * TIMBRE_DIAGNOSTIC_SOURCES.length)];
+      const same = rng() < 0.5;
+      const distractor =
+        TIMBRE_DIAGNOSTIC_SOURCES.find(
+          (candidate) =>
+            candidate.itemId !== source.itemId && candidate.category === source.category
+        ) ??
+        TIMBRE_DIAGNOSTIC_SOURCES[
+          (TIMBRE_DIAGNOSTIC_SOURCES.indexOf(source) + 1) % TIMBRE_DIAGNOSTIC_SOURCES.length
+        ];
+      const testSource = same ? source : distractor;
+      return {
+        domain: 'timbre',
+        seed,
+        level,
+        interactionMode: 'ab',
+        correctAnswer: same ? 'A' : 'B',
+        stimulus: {
+          category: source.category,
+          itemId: source.itemId,
+          sourceStemId: source.stemId,
+          testItemId: testSource.itemId,
+          testStemId: testSource.stemId,
+          match: same ? 'same' : 'different',
+          variation: round2(0.8 * (1 - level) + 0.05),
+        },
+        referenceDescription: `Reference ${source.category} source`,
+        testDescription: `${same ? 'Same' : 'Different'} source: ${testSource.label}`,
+      };
+    },
+    checkResponse: checkAB,
+  },
+  {
+    domain: 'mix',
+    name: 'Mix Balance & Masking',
+    description: 'Relative-track level and frequency-conflict detection',
+    engineType: 'custom',
+    guessRate: 0.5,
+    interactionMode: 'ab',
+    informationGain: 0.6,
+    estimatedMinutes: 3,
+    minTrials: 8,
+    maxTrials: 24,
+    convergenceSE: 0.12,
+    levelToPhysical: (level) => ({
+      value: round2(12 * (1 - level) + 0.5),
+      unit: 'dB',
+      label: 'relative-level JND',
+    }),
+    generateExercise: (level, seed, difficulty = {}) => {
+      const rng = mulberry32(seed ^ 0x31ba);
+      const balanceLevel =
+        typeof difficulty.balanceLevel === 'number' ? difficulty.balanceLevel : level;
+      const maskingLevel =
+        typeof difficulty.maskingLevel === 'number' ? difficulty.maskingLevel : level;
+      const focus =
+        difficulty.focus === 'balance' || difficulty.focus === 'masking'
+          ? difficulty.focus
+          : rng() < 0.5
+            ? 'balance'
+            : 'masking';
+      const magnitude =
+        focus === 'balance' ? 12 * (1 - balanceLevel) + 0.5 : 10 * (1 - maskingLevel) + 0.5;
+      const direction = focus === 'masking' || rng() < 0.5 ? -1 : 1;
+      return abExercise(
+        'mix',
+        level,
+        seed,
+        {
+          balanceLevel: round2(balanceLevel),
+          maskingLevel: round2(maskingLevel),
+          focus,
+          trackCount: 4 + Math.floor(rng() * 5),
+          targetTrack: Math.floor(rng() * 4),
+          changeDb: round2(direction * magnitude),
+        },
+        'Balanced multitrack reference',
+        `${focus === 'masking' ? 'Masked track' : 'Track level'} changed by ${round2(direction * magnitude)} dB`
+      );
+    },
+    checkResponse: checkAB,
+  },
+];
+
+export const DOMAIN_SPEC: Record<TrainingDomain, DomainTestSpec> = Object.fromEntries(
+  DOMAIN_TESTS.map((s) => [s.domain, s])
+) as Record<TrainingDomain, DomainTestSpec>;
+
+export function getDomainSpec(domain: TrainingDomain): DomainTestSpec {
+  const spec = DOMAIN_SPEC[domain];
+  if (!spec) throw new Error(`Unknown diagnostic domain: ${domain}`);
+  return spec;
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}

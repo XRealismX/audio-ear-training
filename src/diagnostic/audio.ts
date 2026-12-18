@@ -1,0 +1,260 @@
+import type { AudioBufferSpec, BiquadFilterType, TimbreCategory } from '@/audio/types';
+import { renderExercisePair } from '@/audio/render/exercise-renderer';
+import {
+  diagnosticIntervals,
+  type DiagnosticExercise,
+  type DiagnosticInterval,
+} from './domain-tests';
+
+function diagnosticAudioSpecs(exercise: DiagnosticExercise): {
+  reference: AudioBufferSpec;
+  test: AudioBufferSpec;
+} {
+  const generator: AudioBufferSpec['generator'] = {
+    type: 'noise',
+    color: 'pink',
+    duration: 1.5,
+    seed: exercise.seed,
+  };
+  const reference: AudioBufferSpec = { generator, processingChain: [] };
+
+  switch (exercise.domain) {
+    case 'frequency':
+      return {
+        reference,
+        test: {
+          generator,
+          processingChain: [
+            {
+              type: 'biquad',
+              params: {
+                type: 'peaking',
+                frequency: Number(exercise.stimulus.centerFreq),
+                gain: Number(exercise.stimulus.gainDb),
+                Q: Number(exercise.stimulus.q),
+              },
+            },
+          ],
+        },
+      };
+    case 'level':
+      return {
+        reference,
+        test: {
+          generator,
+          processingChain: [
+            { type: 'gain', params: { gain: 10 ** (Number(exercise.stimulus.deltaDb) / 20) } },
+          ],
+        },
+      };
+    case 'pitch': {
+      const oscillator = (frequency: number): AudioBufferSpec['generator'] => ({
+        type: 'oscillator',
+        params: { type: 'sine', frequency, gain: 0.5 },
+        duration: 1.5,
+        seed: exercise.seed,
+      });
+      return {
+        reference: {
+          generator: oscillator(Number(exercise.stimulus.baseFreq)),
+          processingChain: [],
+        },
+        test: {
+          generator: oscillator(Number(exercise.stimulus.detunedFreq)),
+          processingChain: [],
+        },
+      };
+    }
+    case 'dynamics': {
+      const transientGenerator: AudioBufferSpec['generator'] = {
+        ...generator,
+        bursts: { interval: 0.375, duration: 0.15, attack: 0.005, release: 0.04 },
+      };
+      const targetLUFS = -20;
+      const gainReductionDb = Number(exercise.stimulus.gainReductionDb);
+      const ratio = Number(exercise.stimulus.ratio);
+      const normalization = {
+        truePeak: -1,
+        crestFactor: 1 - targetLUFS,
+      };
+      return {
+        reference: {
+          generator: transientGenerator,
+          processingChain: [{ type: 'level', params: { ...normalization, targetLUFS } }],
+        },
+        test: {
+          generator: transientGenerator,
+          processingChain: [
+            { type: 'level', params: { ...normalization, targetLUFS } },
+            {
+              type: 'compressor',
+              params: {
+                threshold: -24,
+                ratio,
+                attack: Number(exercise.stimulus.attackMs) / 1000,
+                release: Number(exercise.stimulus.releaseMs) / 1000,
+                knee: 6,
+                mode: 'compressor',
+              },
+            },
+            // Make up the processed program to the requested integrated gain
+            // reduction while retaining its attack/release envelope.
+            {
+              type: 'level',
+              params: { ...normalization, targetLUFS: targetLUFS - gainReductionDb },
+            },
+          ],
+        },
+      };
+    }
+    case 'spatial': {
+      const spatial = (pan: number) => ({
+        pan,
+        width: 0,
+        correlation: 1,
+        delayTime: 0,
+        delayChannel: 'right' as const,
+      });
+      return {
+        reference: { generator, processingChain: [{ type: 'spatial', params: spatial(0) }] },
+        test: {
+          generator,
+          processingChain: [
+            {
+              type: 'spatial',
+              params: spatial(Number(exercise.stimulus.panDegrees) / 90),
+            },
+          ],
+        },
+      };
+    }
+    case 'spectral':
+      return {
+        reference,
+        test: {
+          generator,
+          processingChain: [
+            {
+              type: 'biquad',
+              params: {
+                type: String(exercise.stimulus.type) as BiquadFilterType,
+                frequency: Number(exercise.stimulus.freq),
+                gain: Number(exercise.stimulus.shelfDb),
+                Q: 0.707,
+              },
+            },
+          ],
+        },
+      };
+    case 'temporal':
+      return {
+        reference,
+        test: {
+          generator,
+          processingChain: [
+            {
+              type: 'delay',
+              params: {
+                delayTime: Number(exercise.stimulus.delayMs) / 1000,
+                feedback: 0,
+                wetLevel: 0.35,
+                dryLevel: 0.75,
+                modulationRate: 0,
+                modulationDepth: 0,
+              },
+            },
+          ],
+        },
+      };
+    case 'timbre': {
+      const stem = (stemId: string): AudioBufferSpec['generator'] => ({
+        type: 'stem',
+        stemId,
+        category: String(exercise.stimulus.category) as TimbreCategory,
+        duration: 1.5,
+        seed: exercise.seed,
+        variation: Number(exercise.stimulus.variation),
+      });
+      return {
+        reference: { generator: stem(String(exercise.stimulus.sourceStemId)), processingChain: [] },
+        test: { generator: stem(String(exercise.stimulus.testStemId)), processingChain: [] },
+      };
+    }
+    case 'mix': {
+      const catalog = [
+        { id: 'kick', label: 'Kick', frequency: 65, pan: 0, waveform: 'sine' as const },
+        { id: 'bass', label: 'Bass', frequency: 98, pan: -0.2, waveform: 'triangle' as const },
+        { id: 'guitar', label: 'Guitar', frequency: 220, pan: -0.5, waveform: 'sawtooth' as const },
+        { id: 'keys', label: 'Keys', frequency: 330, pan: 0.5, waveform: 'triangle' as const },
+        { id: 'vocal', label: 'Vocal', frequency: 440, pan: 0, waveform: 'sine' as const },
+        { id: 'synth', label: 'Synth', frequency: 660, pan: 0.6, waveform: 'sawtooth' as const },
+        { id: 'strings', label: 'Strings', frequency: 880, pan: -0.4, waveform: 'sine' as const },
+        { id: 'hats', label: 'Hi-hats', frequency: 6000, pan: 0.3, waveform: 'noise' as const },
+      ];
+      const trackCount = Math.max(4, Math.min(8, Number(exercise.stimulus.trackCount)));
+      const tracks = catalog.slice(0, trackCount);
+      const levels = tracks.map(() => -18);
+      const testLevels = [...levels];
+      const targetTrack = Number(exercise.stimulus.targetTrack) % trackCount;
+      testLevels[targetTrack] += Number(exercise.stimulus.changeDb);
+      const conflictTrack = (targetTrack + 1) % trackCount;
+      const conflictFrequency = Math.sqrt(
+        tracks[targetTrack].frequency * tracks[conflictTrack].frequency
+      );
+      const testTracks = tracks.map((track, index) => {
+        if (
+          exercise.stimulus.focus !== 'masking' ||
+          (index !== targetTrack && index !== conflictTrack)
+        ) {
+          return { ...track };
+        }
+        return {
+          ...track,
+          processing: {
+            type: 'peaking' as const,
+            frequency: conflictFrequency,
+            Q: 1.2,
+            gain: index === targetTrack ? -5 : 5,
+          },
+        };
+      });
+      return {
+        reference: {
+          generator: { type: 'mix', tracks, levels, duration: 1.5, seed: exercise.seed },
+          processingChain: [],
+        },
+        test: {
+          generator: {
+            type: 'mix',
+            tracks: testTracks,
+            levels: testLevels,
+            duration: 1.5,
+            seed: exercise.seed,
+          },
+          processingChain: [],
+        },
+      };
+    }
+    default:
+      throw new Error('Unsupported diagnostic audio domain');
+  }
+}
+
+/** Render reference/test audio and place it in the exercise's hidden answer intervals. */
+export function renderDiagnosticExercise(
+  context: AudioContext,
+  exercise: DiagnosticExercise
+): Partial<Record<DiagnosticInterval, AudioBuffer>> {
+  const { reference, test } = diagnosticAudioSpecs(exercise);
+  const rendered = renderExercisePair(context, reference, test);
+  if (exercise.domain === 'timbre') {
+    return { A: rendered.reference.buffer, B: rendered.test.buffer };
+  }
+  const labels = diagnosticIntervals(exercise.interactionMode);
+  return Object.fromEntries(
+    labels.map((label) => [
+      label,
+      label === exercise.correctAnswer ? rendered.test.buffer : rendered.reference.buffer,
+    ])
+  );
+}

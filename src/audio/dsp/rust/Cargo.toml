@@ -1,0 +1,25 @@
+[package]
+name = "ear-training-dsp"
+version = "0.1.0"
+edition = "2021"
+description = "DSP primitives for ear training platform - compiled to WASM for AudioWorklet"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "ear_training_dsp"
+
+[dependencies]
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["AudioWorkletGlobalScope", "AudioWorkletProcessor", "AudioParam", "AudioNode", "BaseAudioContext", "AudioContext", "AudioBuffer"] }
+js-sys = "0.3"
+console_error_panic_hook = "0.1"
+wee_alloc = { version = "0.4", optional = true }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[features]
+default = ["wee_alloc"]

@@ -1,0 +1,15 @@
+{
+  "name": "ear-training-dsp",
+  "description": "DSP primitives for ear training platform - compiled to WASM for AudioWorklet",
+  "version": "0.1.0",
+  "files": [
+    "ear_training_dsp_bg.wasm",
+    "ear_training_dsp.js",
+    "ear_training_dsp.d.ts"
+  ],
+  "module": "ear_training_dsp.js",
+  "types": "ear_training_dsp.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
