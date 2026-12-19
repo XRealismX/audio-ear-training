@@ -1,4 +1,5 @@
-import React, { useState, useCallback } from 'react';
+import type React from 'react';
+import { useState, useCallback } from 'react';
 import { useAudioContext } from '../app/providers/AudioProvider';
 import { useCalibration } from '../app/providers/CalibrationProvider';
 import { useUser } from '../app/providers/UserProvider';

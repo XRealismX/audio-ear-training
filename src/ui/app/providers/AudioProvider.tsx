@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import type React from 'react';
+import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { audioContextManager } from '@/audio/graph/audio-context';
 import type { AudioContextLatencyCategory } from '@/audio/types';
 import { repositories } from '@/storage/db';
