@@ -1,0 +1,62 @@
+name: Feature request
+description: Propose a new exercise, capability, or improvement. Checkable acceptance criteria here become the tests.
+labels:
+  - needs-triage
+title: "[feat]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem you're trying to solve, not just the solution you'd build. A fully specified request, with problem, proposal, and checkable acceptance criteria, is what moves an issue to `ready-for-agent`.
+
+        If the shape of this feature is still an open question (how it should work, which approach to take), file a **spec question** first.
+
+        Maintainers check proposals against the project vision in [CONTRIBUTING.md](../CONTRIBUTING.md): local-first with no accounts or servers, accessible, deterministic calibrated audio, and within performance budgets.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What are you trying to do, and what's missing or annoying? Who hits this problem?
+      placeholder: As a learner practicing interval recognition, I can't tell which direction the interval went, so my scores don't reflect my ear.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What would you like to happen? Stay outcome-focused and leave implementation choices open unless you have strong opinions.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways this could be solved, or existing features that come close. Blank is fine.
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: |
+        Concrete, checkable outcomes: how do we know this is done and correct? Write them as observable behavior. Each one should be independently verifiable, because they become the test cases during implementation.
+      placeholder: |
+        - [ ] Guessing a minor third ascending correctly counts as a correct answer
+        - [ ] Score persists across a full page reload
+    validations:
+      required: true
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Out of scope
+      description: Related things this feature deliberately should NOT do. Optional, but it saves arguments later.
+  - type: textarea
+    id: ear-training-context
+    attributes:
+      label: Ear-training / audio context
+      description: Is there standard pedagogy, an existing app, or reference material behind this? Link it, it grounds the design and helps investigation.
+  - type: checkboxes
+    id: submission-checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues (open and closed) and found no duplicate
+          required: true
