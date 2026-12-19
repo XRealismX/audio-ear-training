@@ -29,7 +29,7 @@ calibration.
 
 ### Prerequisites
 
-- Node.js **20.19+** and npm
+- Node.js **24+** and npm
 - A modern browser with Web Audio support
 - Rust and `wasm-pack` only if rebuilding the bundled DSP (not required for
   normal UI development)
