@@ -1,0 +1,8 @@
+# Normalize all text files to LF in the repository and in working
+# copies on every OS, matching Prettier's endOfLine: lf default.
+* text=auto eol=lf
+
+# Binaries - Git must never normalize these.
+*.png binary
+*.wav binary
+*.wasm binary
