@@ -1,0 +1,68 @@
+name: Performance issue
+description: "Something is slow, janky, or too heavy: audio dropouts, lag, bundle size, failing budgets. Numbers first, this template asks for measurements."
+labels:
+  - needs-triage
+title: "[perf]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Performance issues get diagnosed with numbers, not vibes. If you can, attach a measurement: a DevTools Performance recording, a Lighthouse score, or the output of `npm run build` (it enforces size budgets).
+
+        If the app is behaving wrongly rather than slowly, use the **bug report** instead. If unsure, pick bug report: triage re-routes if performance fits better.
+  - type: textarea
+    id: symptom
+    attributes:
+      label: What is slow or degraded?
+      description: Be specific about the symptom and where it shows up.
+      placeholder: |
+        - Audio clicks/dropouts when the quiz starts playback
+        - Interval quiz page takes ~4s to become interactive
+        - The worklet bundle is close to its size budget
+    validations:
+      required: true
+  - type: textarea
+    id: measurements
+    attributes:
+      label: Measurements
+      description: |
+        Exact numbers with units. Paste DevTools Performance/Network numbers, Lighthouse output, console timings, or the failing `npm run build` budget output.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction-steps
+    attributes:
+      label: Reproduction steps
+      description: How do you reproduce the slowness? Fresh page load, specific interactions, specific settings.
+    validations:
+      required: true
+  - type: dropdown
+    id: budget-check
+    attributes:
+      label: Does `npm run build` (budget check) fail?
+      options:
+        - "Yes"
+        - "No, build passes and the problem is runtime-only"
+        - "Haven't run it"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser + version, OS, hardware (audio device for glitching, CPU for jank), and whether it's local dev or the deployed site.
+    validations:
+      required: true
+  - type: textarea
+    id: regression
+    attributes:
+      label: Regression?
+      description: Did this used to be fast? If you can name the version or change after which it got slower, say so. That is the most valuable line in this report.
+  - type: checkboxes
+    id: submission-checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues (open and closed) and found no duplicate
+          required: true

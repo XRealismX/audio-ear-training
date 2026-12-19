@@ -6,7 +6,9 @@ operations.
 ## Conventions
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a
-  heredoc for multi-line bodies.
+  heredoc for multi-line bodies. Base the body on the matching issue template in
+  `.github/ISSUE_TEMPLATE/` (bug, performance, feature, spec), keeping its
+  headings and required fields, so triage gets the intake info it needs.
 - **Read an issue**:
   `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**:
