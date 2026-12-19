@@ -19,7 +19,7 @@ import {
   runMigrations,
 } from './db';
 
-const mockDatabase = vi.hoisted(() => ({ current: null as unknown }));
+const mockDatabase = vi.hoisted(() => ({ current: null }));
 vi.mock('idb', () => ({
   openDB: vi.fn(() => Promise.resolve(mockDatabase.current)),
 }));

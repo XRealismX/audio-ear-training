@@ -156,7 +156,7 @@ describe('exercise-renderer — exercise pair rendering', () => {
         },
       ],
     };
-    const pair = renderExercisePair(ctx, ref, tst as never);
+    const pair = renderExercisePair(ctx, ref, tst);
     expect(Array.from(pair.reference.samples)).not.toEqual(Array.from(pair.test.samples));
     // test has more energy near 1k than reference -> overall RMS differs
     expect(rms(pair.test.samples, 100)).not.toBeCloseTo(rms(pair.reference.samples, 100), 6);
@@ -177,8 +177,8 @@ describe('exercise-renderer — exercise pair rendering', () => {
         },
       ],
     };
-    const p1 = renderExercisePair(ctx, ref, tst as never);
-    const p2 = renderExercisePair(ctx, ref, tst as never);
+    const p1 = renderExercisePair(ctx, ref, tst);
+    const p2 = renderExercisePair(ctx, ref, tst);
     expect(Array.from(p1.test.samples)).toEqual(Array.from(p2.test.samples));
   });
 

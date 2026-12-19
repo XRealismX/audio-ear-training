@@ -363,8 +363,8 @@ export function renderAudioBuffer(ctx: AudioContext, spec: AudioBufferSpec): Ren
     samples[index] = (left[index] + right[index]) / 2;
   }
   const buffer = ctx.createBuffer(2, left.length, sampleRate);
-  buffer.getChannelData(0).set(left as Float32Array<ArrayBuffer>);
-  buffer.getChannelData(1).set(right as Float32Array<ArrayBuffer>);
+  buffer.getChannelData(0).set(left);
+  buffer.getChannelData(1).set(right);
   return { buffer, samples };
 }
 
