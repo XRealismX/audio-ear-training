@@ -8,7 +8,6 @@
 
 import type {
   WorkletCommand,
-  WorkletEvent,
   BiquadParams,
   AnalysisFrame,
   CompressorParams,
@@ -131,7 +130,7 @@ class DspWorkletProcessor extends AudioWorkletProcessor {
       convolver: new module.ConvolverWrapper(48000 * 5), // 5 seconds max
     };
 
-    this.port.postMessage({ type: 'ready' } as WorkletEvent);
+    this.port.postMessage({ type: 'ready' });
   }
 
   private async loadWasmModule(wasmBytes?: ArrayBuffer): Promise<typeof wasmExports> {
@@ -155,7 +154,7 @@ class DspWorkletProcessor extends AudioWorkletProcessor {
       if (!wasmModule) {
         this.initializeWasm(cmd.wasmBytes).catch((err) => {
           console.error('Failed to initialize WASM DSP:', err);
-          this.port.postMessage({ type: 'error', message: String(err) } as WorkletEvent);
+          this.port.postMessage({ type: 'error', message: String(err) });
         });
       }
       return;
@@ -228,7 +227,7 @@ class DspWorkletProcessor extends AudioWorkletProcessor {
 
         case 'get-analysis': {
           const frame = this.computeAnalysisFrame();
-          this.port.postMessage({ type: 'analysis', data: frame } as WorkletEvent);
+          this.port.postMessage({ type: 'analysis', data: frame });
           break;
         }
 
@@ -248,7 +247,7 @@ class DspWorkletProcessor extends AudioWorkletProcessor {
       }
     } catch (err) {
       console.error('Worklet command error:', err);
-      this.port.postMessage({ type: 'error', message: String(err) } as WorkletEvent);
+      this.port.postMessage({ type: 'error', message: String(err) });
     }
   }
 
