@@ -28,7 +28,11 @@ export function RouteAnnouncer({ homeTitle = 'Dashboard' }: { homeTitle?: string
     const title = routeTitle(pathname, homeTitle);
     document.title = `${title} · Audio Ear Training`;
     setAnnouncement(`${title} page loaded`);
+  }, [pathname, homeTitle]);
 
+  React.useEffect(() => {
+    // Move focus only on navigation: re-running this when homeTitle changes
+    // (e.g. user data resolving) would steal focus from mid-page interactions.
     const frame = requestAnimationFrame(() => {
       const heading = document.querySelector<HTMLElement>('#main-content h1, #main-content h2');
       if (!heading) return;
@@ -36,7 +40,7 @@ export function RouteAnnouncer({ homeTitle = 'Dashboard' }: { homeTitle?: string
       heading.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [pathname, homeTitle]);
+  }, [pathname]);
 
   return (
     <p className="sr-only" aria-live="polite" aria-atomic="true">
