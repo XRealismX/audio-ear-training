@@ -387,9 +387,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       const shelfDb = 8 * (1 - level) + 0.3;
       const highShelf = rng() < 0.5;
       // Sweep the shelf turnover point instead of fixed 200 Hz / 6 kHz.
-      const freq = highShelf
-        ? Math.round(3000 + rng() * 7000)
-        : Math.round(80 + rng() * 320);
+      const freq = highShelf ? Math.round(3000 + rng() * 7000) : Math.round(80 + rng() * 320);
       return abExercise(
         'spectral',
         level,
