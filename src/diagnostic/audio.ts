@@ -1,19 +1,41 @@
 import type { AudioBufferSpec, BiquadFilterType, TimbreCategory } from '@/audio/types';
 import { renderExercisePair } from '@/audio/render/exercise-renderer';
+import { mulberry32 } from '@/progression/rng';
 import {
   diagnosticIntervals,
   type DiagnosticExercise,
   type DiagnosticInterval,
 } from './domain-tests';
 
+const NOISE_COLORS = ['pink', 'pink', 'white', 'brown'] as const;
+
+/**
+ * Per-trial source character, derived deterministically from the exercise seed
+ * so consecutive trials don't all sound like the same noise take while resume
+ * still replays identical audio.
+ */
+export function deriveSourceCharacter(seed: number): {
+  color: (typeof NOISE_COLORS)[number];
+  duration: number;
+} {
+  const rng = mulberry32(seed ^ 0x5017ce);
+  return {
+    color: NOISE_COLORS[Math.floor(rng() * NOISE_COLORS.length)],
+    duration: 1 + Math.round(rng() * 4) * 0.25, // 1.0–2.0 s in 0.25 s steps
+  };
+}
+
 function diagnosticAudioSpecs(exercise: DiagnosticExercise): {
   reference: AudioBufferSpec;
   test: AudioBufferSpec;
 } {
+  // Vary the source take per trial (noise color + duration); A and B still
+  // share one identical source by design.
+  const source = deriveSourceCharacter(exercise.seed);
   const generator: AudioBufferSpec['generator'] = {
     type: 'noise',
-    color: 'pink',
-    duration: 1.5,
+    color: source.color,
+    duration: source.duration,
     seed: exercise.seed,
   };
   const reference: AudioBufferSpec = { generator, processingChain: [] };
@@ -51,7 +73,7 @@ function diagnosticAudioSpecs(exercise: DiagnosticExercise): {
       const oscillator = (frequency: number): AudioBufferSpec['generator'] => ({
         type: 'oscillator',
         params: { type: 'sine', frequency, gain: 0.5 },
-        duration: 1.5,
+        duration: source.duration,
         seed: exercise.seed,
       });
       return {
@@ -66,9 +88,15 @@ function diagnosticAudioSpecs(exercise: DiagnosticExercise): {
       };
     }
     case 'dynamics': {
+      const burstRng = mulberry32(exercise.seed ^ 0x6e23);
       const transientGenerator: AudioBufferSpec['generator'] = {
         ...generator,
-        bursts: { interval: 0.375, duration: 0.15, attack: 0.005, release: 0.04 },
+        bursts: {
+          interval: 0.3 + Math.round(burstRng() * 4) * 0.05, // 0.30–0.50 s
+          duration: 0.15,
+          attack: 0.005,
+          release: 0.04,
+        },
       };
       const targetLUFS = -20;
       const gainReductionDb = Number(exercise.stimulus.gainReductionDb);
@@ -192,7 +220,14 @@ function diagnosticAudioSpecs(exercise: DiagnosticExercise): {
         { id: 'hats', label: 'Hi-hats', frequency: 6000, pan: 0.3, waveform: 'noise' as const },
       ];
       const trackCount = Math.max(4, Math.min(8, Number(exercise.stimulus.trackCount)));
-      const tracks = catalog.slice(0, trackCount);
+      // Seeded shuffle so each trial draws a different subset of the catalog.
+      const shuffleRng = mulberry32(exercise.seed ^ 0x4d1c);
+      const pool = [...catalog];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(shuffleRng() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const tracks = pool.slice(0, trackCount);
       const levels = tracks.map(() => -18);
       const testLevels = [...levels];
       const targetTrack = Number(exercise.stimulus.targetTrack) % trackCount;

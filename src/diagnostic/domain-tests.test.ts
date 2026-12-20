@@ -83,16 +83,47 @@ describe('domain test specifications', () => {
     }
   });
 
-  it('frequency domain targets 1k/4k/8k Hz EQ bands', () => {
+  it('frequency domain sweeps center frequency across the audible range', () => {
     const spec = getDomainSpec('frequency');
-    const freqs = new Set<number>();
+    const freqs: number[] = [];
     for (let seed = 1; seed <= 30; seed++) {
-      freqs.add(spec.generateExercise(0.5, seed).stimulus.centerFreq as number);
+      const f = spec.generateExercise(0.5, seed).stimulus.centerFreq as number;
+      expect(f).toBeGreaterThanOrEqual(200);
+      expect(f).toBeLessThanOrEqual(10000);
+      freqs.push(f);
     }
-    for (const f of freqs) {
-      expect([1000, 4000, 8000]).toContain(f);
+    // Log-uniform sweep: consecutive seeds should land on distinct bands far
+    // more often than the old three-value pool allowed.
+    expect(new Set(freqs).size).toBeGreaterThan(20);
+  });
+
+  it('spectral domain sweeps shelf turnover frequency within each band range', () => {
+    const spec = getDomainSpec('spectral');
+    const lowFreqs = new Set<number>();
+    const highFreqs = new Set<number>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const stimulus = spec.generateExercise(0.5, seed).stimulus;
+      const freq = stimulus.freq as number;
+      if (stimulus.type === 'highshelf') {
+        expect(freq).toBeGreaterThanOrEqual(3000);
+        expect(freq).toBeLessThanOrEqual(10000);
+        highFreqs.add(freq);
+      } else {
+        expect(freq).toBeGreaterThanOrEqual(80);
+        expect(freq).toBeLessThanOrEqual(400);
+        lowFreqs.add(freq);
+      }
     }
-    expect(freqs.size).toBe(3);
+    expect(lowFreqs.size + highFreqs.size).toBeGreaterThan(20);
+  });
+
+  it('mix domain targets any track in the generated mix', () => {
+    const spec = getDomainSpec('mix');
+    for (let seed = 1; seed <= 30; seed++) {
+      const stimulus = spec.generateExercise(0.5, seed).stimulus;
+      expect(Number(stimulus.targetTrack)).toBeGreaterThanOrEqual(0);
+      expect(Number(stimulus.targetTrack)).toBeLessThan(Number(stimulus.trackCount));
+    }
   });
 
   it('checkResponse validates ab responses', () => {
