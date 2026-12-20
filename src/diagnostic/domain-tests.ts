@@ -195,7 +195,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
   {
     domain: 'frequency',
     name: 'Frequency Discrimination',
-    description: 'Parametric EQ JND at 1 kHz / 4 kHz / 8 kHz',
+    description: 'Parametric EQ JND with swept center frequency (200 Hz – 10 kHz)',
     engineType: 'quest',
     guessRate: 0.5, // 2AFC
     interactionMode: 'ab',
@@ -211,8 +211,11 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     }),
     generateExercise: (level, seed) => {
       const rng = mulberry32(seed ^ 0xf4e9);
-      const freqs = [1000, 4000, 8000];
-      const centerFreq = freqs[Math.floor(rng() * 3)];
+      // Log-uniform sweep across the audible range so trials can't be predicted
+      // from a handful of fixed bands.
+      const centerFreq = Math.round(
+        Math.exp(Math.log(200) + rng() * (Math.log(10000) - Math.log(200)))
+      );
       const gainDb = 6 * (1 - level) + 0.25;
       const q = 1 + rng() * 2;
       const sign = rng() < 0.5 ? 1 : -1;
@@ -383,7 +386,8 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       const rng = mulberry32(seed ^ 0x5e17);
       const shelfDb = 8 * (1 - level) + 0.3;
       const highShelf = rng() < 0.5;
-      const freq = highShelf ? 6000 : 200;
+      // Sweep the shelf turnover point instead of fixed 200 Hz / 6 kHz.
+      const freq = highShelf ? Math.round(3000 + rng() * 7000) : Math.round(80 + rng() * 320);
       return abExercise(
         'spectral',
         level,
@@ -513,6 +517,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       const magnitude =
         focus === 'balance' ? 12 * (1 - balanceLevel) + 0.5 : 10 * (1 - maskingLevel) + 0.5;
       const direction = focus === 'masking' || rng() < 0.5 ? -1 : 1;
+      const trackCount = 4 + Math.floor(rng() * 5);
       return abExercise(
         'mix',
         level,
@@ -521,8 +526,9 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
           balanceLevel: round2(balanceLevel),
           maskingLevel: round2(maskingLevel),
           focus,
-          trackCount: 4 + Math.floor(rng() * 5),
-          targetTrack: Math.floor(rng() * 4),
+          trackCount,
+          // Target any track in the mix, not just the first four.
+          targetTrack: Math.floor(rng() * trackCount),
           changeDb: round2(direction * magnitude),
         },
         'Balanced multitrack reference',

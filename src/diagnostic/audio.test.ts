@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculateIntegratedLUFS } from '@/audio/dsp/typescript/loudness';
-import { renderDiagnosticExercise } from './audio';
+import { deriveSourceCharacter, renderDiagnosticExercise } from './audio';
 import { getDomainSpec, type DiagnosticExercise } from './domain-tests';
 
 function channels(buffer: AudioBuffer): Float32Array[] {
@@ -70,5 +70,21 @@ describe('diagnostic audio', () => {
         expect(detuned).toBeGreaterThan(base);
       }
     }
+  });
+
+  it('varies source character between consecutive trials', () => {
+    // Battery seeds for consecutive trials within one domain differ by 1
+    // (seedBase + domainIndex * 10000 + trialCounter).
+    let sameCharacter = 0;
+    let prev = deriveSourceCharacter(10001);
+    for (let trial = 2; trial <= 25; trial++) {
+      const next = deriveSourceCharacter(10000 + trial);
+      if (next.color === prev.color && next.duration === prev.duration) {
+        sameCharacter++;
+      }
+      prev = next;
+    }
+    // Weighted color + stepped duration: most consecutive pairs should differ.
+    expect(sameCharacter).toBeLessThan(8);
   });
 });
