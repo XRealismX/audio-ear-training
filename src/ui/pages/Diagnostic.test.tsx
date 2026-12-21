@@ -136,7 +136,7 @@ describe('Diagnostic assessment', () => {
 
     await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
     for (let trial = 0; trial < 30; trial++) {
-      await click(user, screen.getByRole('button', { name: 'Choose Interval A' }));
+      await click(user, screen.getByRole('radio', { name: 'Interval A' }));
       const nextTrial = screen.queryByRole('button', { name: 'Next Trial' });
       if (!nextTrial) break;
       await click(user, nextTrial);
@@ -145,6 +145,7 @@ describe('Diagnostic assessment', () => {
     expect(screen.queryByRole('button', { name: 'Next Domain' })).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Play Interval A' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Level / Loudness' })).toBeVisible();
+    expect(screen.getByTestId('lufs-value')).toBeVisible();
     expect(screen.getByRole('progressbar', { name: 'Diagnostic progress' })).toHaveAttribute(
       'aria-valuenow',
       '11'
@@ -164,7 +165,7 @@ describe('Diagnostic assessment', () => {
     await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
     const correctAnswer = getDomainSpec('frequency').generateExercise(0.5, 0).correctAnswer;
     const incorrectAnswer = correctAnswer === 'A' ? 'B' : 'A';
-    await click(user, screen.getByRole('button', { name: `Choose Interval ${incorrectAnswer}` }));
+    await click(user, screen.getByRole('radio', { name: `Interval ${incorrectAnswer}` }));
 
     expect(screen.getByRole('status')).toHaveTextContent(/Incorrect/);
     const correctCard = screen.getByRole('group', { name: `Interval ${correctAnswer}` });
@@ -186,8 +187,11 @@ describe('Diagnostic assessment', () => {
     await keyboard(user, ' ');
     expect(screen.getByRole('button', { name: 'Playing Interval A' })).toBeVisible();
 
-    await focus(screen.getByRole('button', { name: 'Choose Interval A' }));
+    await focus(screen.getByRole('radio', { name: 'Interval A' }));
     await keyboard(user, '{Enter}');
+    expect(screen.getByRole('button', { name: 'Playing Interval A' })).toBeVisible();
+
+    await keyboard(user, 'a');
 
     expect(screen.getByRole('status')).toHaveTextContent(/Correct!|Incorrect/);
     expect(screen.getByRole('status')).toHaveTextContent(/correct answer was [AB]/);
@@ -212,14 +216,15 @@ describe('Diagnostic assessment', () => {
 
     await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
     await keyboard(user, '{ArrowRight}');
-    expect(screen.getByRole('button', { name: 'Choose Interval B' })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Interval B' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Next Trial' })).not.toBeInTheDocument();
 
     await keyboard(user, 'b');
     expect(screen.getByRole('status')).toHaveTextContent(/correct answer was [AB]/);
 
     await click(user, screen.getByRole('button', { name: 'Next Trial' }));
     await keyboard(user, '{ArrowLeft}');
-    expect(screen.getByRole('button', { name: 'Choose Interval A' })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Interval A' })).toHaveFocus();
   });
 
   it('stops the previous audio source when advancing to the next trial', async () => {
@@ -234,7 +239,7 @@ describe('Diagnostic assessment', () => {
     >;
     const source = createBufferSource.mock.results.at(-1)?.value as AudioBufferSourceNode;
 
-    await click(user, screen.getByRole('button', { name: 'Choose Interval A' }));
+    await click(user, screen.getByRole('radio', { name: 'Interval A' }));
     await click(user, screen.getByRole('button', { name: 'Next Trial' }));
 
     expect(Reflect.get(source, 'stop')).toHaveBeenCalledOnce();
@@ -259,6 +264,10 @@ describe('Diagnostic assessment', () => {
 
     await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
 
+    expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Playback' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Real-time audio analysis' })).toBeVisible();
+
     const playA = screen.getByRole('button', { name: 'Play Interval A' });
     expect(screen.getByRole('button', { name: 'Play Interval B' })).toBeVisible();
     expect(screen.queryByText(/Flat response \(no EQ\)/)).not.toBeInTheDocument();
@@ -274,5 +283,16 @@ describe('Diagnostic assessment', () => {
     const source = createBufferSource.mock.results.at(-1)?.value as AudioBufferSourceNode;
     expect(source.buffer).not.toBeNull();
     expect(Reflect.get(source, 'start')).toHaveBeenCalledOnce();
+  });
+
+  it('renders DAW-style visual feedback alongside the response control', async () => {
+    const user = userEvent.setup();
+    await renderDiagnostic();
+
+    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+
+    expect(screen.getByRole('region', { name: 'Real-time audio analysis' })).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
   });
 });
