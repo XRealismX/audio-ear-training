@@ -46,7 +46,7 @@ test('landing through onboarding, diagnostic, training, settings, and reload kee
       continue;
     }
 
-    const choices = page.locator('button[data-diagnostic-choice]:not([disabled])');
+    const choices = page.locator('input[data-diagnostic-choice]:not([disabled])');
     if ((await choices.count()) > 0) {
       await choices.first().click();
       continue;
