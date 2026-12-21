@@ -176,12 +176,7 @@ describe('domain test specifications', () => {
   it('gives every domain a complete plain-terms intro (issue #21)', () => {
     for (const spec of DOMAIN_TESTS) {
       expect(spec.intro, `intro missing on ${spec.domain}`).toBeTruthy();
-      for (const key of [
-        'whatYouHear',
-        'whatChanges',
-        'listenFor',
-        'howToAnswer',
-      ] as const) {
+      for (const key of ['whatYouHear', 'whatChanges', 'listenFor', 'howToAnswer'] as const) {
         expect(spec.intro[key].length, `${spec.domain}.${key} is empty`).toBeGreaterThan(10);
       }
     }

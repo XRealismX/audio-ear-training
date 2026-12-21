@@ -84,9 +84,7 @@ export function Diagnostic() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [phase, setPhase] = useState<
     'idle' | 'domainIntro' | 'practice' | 'running' | 'domainDone' | 'complete'
-  >(
-    user?.diagnosticResult ? 'complete' : 'idle'
-  );
+  >(user?.diagnosticResult ? 'complete' : 'idle');
   const [result, setResult] = useState<DiagnosticResult | null>(user?.diagnosticResult ?? null);
   const [lastEstimate, setLastEstimate] =
     useState<ReturnType<DiagnosticBattery['getEstimate']>>(null);
@@ -340,7 +338,16 @@ export function Diagnostic() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, exercise, feedback, currentSpec, selectedInterval, handleAnswer, handlePracticeAnswer, playInterval]);
+  }, [
+    phase,
+    exercise,
+    feedback,
+    currentSpec,
+    selectedInterval,
+    handleAnswer,
+    handlePracticeAnswer,
+    playInterval,
+  ]);
 
   useEffect(() => {
     if (phase === 'complete' && result) {

@@ -336,7 +336,8 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     name: 'Dynamics Perception',
     description: 'Compression threshold / ratio / attack / release JND',
     intro: {
-      whatYouHear: 'The same recording twice, back to back. One copy is compressed; the other is not.',
+      whatYouHear:
+        'The same recording twice, back to back. One copy is compressed; the other is not.',
       whatChanges:
         'A compressor on one version. As the test gets harder, the gain reduction becomes smaller and subtler.',
       listenFor:
