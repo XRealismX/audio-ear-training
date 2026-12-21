@@ -117,6 +117,12 @@ describe('Diagnostic assessment', () => {
     });
   }
 
+  /** Starts the battery and bypasses the per-domain intro screen (issue #21). */
+  async function startScoredTrials(user: TestUser) {
+    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    await click(user, await screen.findByRole('button', { name: 'Skip — start scored trials' }));
+  }
+
   it('shows pending and current status for the nine-domain battery', async () => {
     const user = userEvent.setup();
     await renderDiagnostic();
@@ -134,7 +140,7 @@ describe('Diagnostic assessment', () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
-    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    await startScoredTrials(user);
     for (let trial = 0; trial < 30; trial++) {
       await click(user, screen.getByRole('radio', { name: 'Interval A' }));
       const nextTrial = screen.queryByRole('button', { name: 'Next Trial' });
@@ -143,26 +149,34 @@ describe('Diagnostic assessment', () => {
     }
 
     expect(screen.queryByRole('button', { name: 'Next Domain' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Play Interval A' })).toBeVisible();
+    // The domain completion auto-advances after 350 ms; wait for the intro.
+    expect(
+      await screen.findByRole('heading', { name: 'Before you start: how this test works' })
+    ).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Level / Loudness' })).toBeVisible();
-    expect(screen.getByTestId('lufs-value')).toBeVisible();
     expect(screen.getByRole('progressbar', { name: 'Diagnostic progress' })).toHaveAttribute(
       'aria-valuenow',
       '11'
     );
     expect(screen.getByRole('status')).toHaveTextContent(/Correct!|Incorrect/);
     expect(screen.getByRole('status')).toHaveTextContent(/Frequency Discrimination complete/i);
-    expect(screen.getByRole('status')).toHaveTextContent(/Level \/ Loudness started/i);
-    expect(screen.getByRole('button', { name: 'Play Interval A' })).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent(/Up next: Level \/ Loudness/i);
+    expect(
+      screen.getByRole('heading', { name: 'Before you start: how this test works' })
+    ).toHaveFocus();
     expect(screen.getAllByText('Complete')).toHaveLength(1);
     expect(screen.getAllByText('Pending')).toHaveLength(7);
+
+    await click(user, screen.getByRole('button', { name: 'Skip — start scored trials' }));
+    expect(screen.getByRole('button', { name: 'Play Interval A' })).toBeVisible();
+    expect(screen.getByTestId('lufs-value')).toBeVisible();
   }, 15000);
 
   it('distinguishes the correct answer from an incorrect selected interval', async () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
-    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    await startScoredTrials(user);
     const correctAnswer = getDomainSpec('frequency').generateExercise(0.5, 0).correctAnswer;
     const incorrectAnswer = correctAnswer === 'A' ? 'B' : 'A';
     await click(user, screen.getByRole('radio', { name: `Interval ${incorrectAnswer}` }));
@@ -181,7 +195,7 @@ describe('Diagnostic assessment', () => {
     const progress = await screen.findByRole('progressbar', { name: 'Diagnostic progress' });
     expect(progress).toHaveAttribute('aria-valuenow', '0');
     expect(progress).toHaveAttribute('aria-valuetext', '0 of 9 domains complete');
-    await click(user, screen.getByRole('button', { name: 'Start Assessment' }));
+    await startScoredTrials(user);
 
     await focus(screen.getByRole('button', { name: 'Play Interval A' }));
     await keyboard(user, ' ');
@@ -203,7 +217,7 @@ describe('Diagnostic assessment', () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
-    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    await startScoredTrials(user);
     await keyboard(user, '{Enter}');
 
     expect(screen.getByRole('button', { name: 'Playing Interval A' })).toBeVisible();
@@ -214,7 +228,7 @@ describe('Diagnostic assessment', () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
-    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    await startScoredTrials(user);
     await keyboard(user, '{ArrowRight}');
     expect(screen.getByRole('radio', { name: 'Interval B' })).toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Next Trial' })).not.toBeInTheDocument();
@@ -231,7 +245,7 @@ describe('Diagnostic assessment', () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
-    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    await startScoredTrials(user);
     await click(user, screen.getByRole('button', { name: 'Play Interval A' }));
     const context = audioContextManager.getAudioContext();
     const createBufferSource = Reflect.get(context!, 'createBufferSource') as ReturnType<
@@ -251,7 +265,7 @@ describe('Diagnostic assessment', () => {
     vi.spyOn(audioContextManager, 'getPlaybackNode').mockReturnValue(null);
     await renderDiagnostic();
 
-    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    await startScoredTrials(user);
     await click(user, screen.getByRole('button', { name: 'Play Interval A' }));
 
     expect(screen.queryByRole('button', { name: 'Playing Interval A' })).not.toBeInTheDocument();
@@ -262,7 +276,7 @@ describe('Diagnostic assessment', () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
-    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    await startScoredTrials(user);
 
     expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
     expect(screen.getByRole('group', { name: 'Playback' })).toBeVisible();
@@ -289,10 +303,46 @@ describe('Diagnostic assessment', () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
-    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    await startScoredTrials(user);
 
     expect(screen.getByRole('region', { name: 'Real-time audio analysis' })).toBeVisible();
     expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
     expect(screen.getAllByRole('radio')).toHaveLength(2);
+  });
+
+  it('explains each domain and offers an unscored example trial before scored trials', async () => {
+    const user = userEvent.setup();
+    await renderDiagnostic();
+
+    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+
+    expect(
+      screen.getByRole('heading', { name: 'Before you start: how this test works' })
+    ).toBeVisible();
+    expect(screen.getByText('What you hear')).toBeVisible();
+    expect(screen.getByText('What changes')).toBeVisible();
+    expect(screen.getByText('What to listen for')).toBeVisible();
+    expect(screen.getByText('How to answer')).toBeVisible();
+    expect(
+      screen.queryByRole('radiogroup', { name: 'Which interval changed?' })
+    ).not.toBeInTheDocument();
+
+    await click(user, screen.getByRole('button', { name: 'Try an example trial (not scored)' }));
+
+    expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
+    expect(screen.getByText(/Example — not scored/)).toBeVisible();
+    expect(screen.getByText('0/30 trials')).toBeVisible();
+
+    await click(user, screen.getByRole('radio', { name: 'Interval A' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/not scored/i);
+    expect(trials).toHaveLength(0);
+
+    await click(user, screen.getByRole('button', { name: 'Start scored trials' }));
+    expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
+    expect(screen.queryByText(/Example — not scored/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Before you start: how this test works' })
+    ).not.toBeInTheDocument();
+    expect(trials).toHaveLength(0);
   });
 });

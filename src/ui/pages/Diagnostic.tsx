@@ -82,9 +82,9 @@ export function Diagnostic() {
   const [playingInterval, setPlayingInterval] = useState<DiagnosticInterval | null>(null);
   const [selectedInterval, setSelectedInterval] = useState<DiagnosticInterval>('A');
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [phase, setPhase] = useState<'idle' | 'running' | 'domainDone' | 'complete'>(
-    user?.diagnosticResult ? 'complete' : 'idle'
-  );
+  const [phase, setPhase] = useState<
+    'idle' | 'domainIntro' | 'practice' | 'running' | 'domainDone' | 'complete'
+  >(user?.diagnosticResult ? 'complete' : 'idle');
   const [result, setResult] = useState<DiagnosticResult | null>(user?.diagnosticResult ?? null);
   const [lastEstimate, setLastEstimate] =
     useState<ReturnType<DiagnosticBattery['getEstimate']>>(null);
@@ -95,6 +95,7 @@ export function Diagnostic() {
   const firstPlayButtonRef = useRef<HTMLButtonElement | null>(null);
   const nextTrialButtonRef = useRef<HTMLButtonElement | null>(null);
   const domainDoneHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const introHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const completedDomainRef = useRef<TrainingDomain | null>(null);
   const lastTrialAnnouncementRef = useRef('');
@@ -169,6 +170,19 @@ export function Diagnostic() {
     rerender();
   };
 
+  // The example trial is a teaching aid (issue #21): it renders like a scored
+  // trial but never calls the battery, so the adaptive staircase and the
+  // serialized battery state stay untouched.
+  const startPractice = () => {
+    if (!currentDomain) return;
+    const spec = getDomainSpec(currentDomain);
+    // Fixed easy level and stable seed so the example stays consistent.
+    prepareExercise(spec.generateExercise(0.15, 9137));
+    setPhase('practice');
+    setAnnouncement(`Example trial for ${spec.name}. This example is not scored.`);
+    rerender();
+  };
+
   const handleNext = useCallback(() => {
     advanceTimerRef.current = null;
     if (battery.isComplete()) {
@@ -184,18 +198,18 @@ export function Diagnostic() {
     }
     const next = battery.currentDomain();
     if (!next) return;
-    battery.startDomain(next);
-    prepareExercise(battery.nextExercise());
+    // Land on the domain's intro screen; its scored trials start only after
+    // the user has read the instructions (and optionally tried an example).
     const previousName = completedDomainRef.current
       ? getDomainSpec(completedDomainRef.current).name
       : 'Previous domain';
     setAnnouncement(
-      `${lastTrialAnnouncementRef.current} ${previousName} complete. ${getDomainSpec(next).name} started. ${battery.progress().completed} of ${battery.progress().total} domains complete.`
+      `${lastTrialAnnouncementRef.current} ${previousName} complete. Up next: ${getDomainSpec(next).name}. ${battery.progress().completed} of ${battery.progress().total} domains complete.`
     );
     setCompletedDomain(null);
-    setPhase('running');
+    setPhase('domainIntro');
     rerender();
-  }, [battery, prepareExercise, rerender, setDiagnosticResult]);
+  }, [battery, rerender, setDiagnosticResult]);
 
   const handleAnswer = useCallback(
     (answer: DiagnosticInterval) => {
@@ -244,8 +258,35 @@ export function Diagnostic() {
     [battery, currentDomain, exercise, feedback, handleNext, recordTrial, rerender]
   );
 
+  // Example trial: same answer flow, but scored locally with the spec's own
+  // validator and never submitted to the battery — the staircase, trial
+  // history and serialization are untouched (issue #21).
+  const handlePracticeAnswer = useCallback(
+    (answer: DiagnosticInterval) => {
+      if (!exercise || !currentDomain || feedback) return;
+      const spec = getDomainSpec(currentDomain);
+      const response =
+        spec.interactionMode === 'ab'
+          ? { type: 'ab-choice' as const, choice: answer as 'A' | 'B' }
+          : { type: 'forced-choice' as const, interval: Number(answer) };
+      const correct = spec.checkResponse(exercise, response);
+      setFeedback({
+        correct,
+        answer: exercise.correctAnswer,
+        selected: answer,
+        difficulty: exercise.level,
+      });
+      setAnnouncement(
+        `${correct ? 'Correct!' : 'Incorrect.'} The correct answer was ${exercise.correctAnswer}. This example is not scored.`
+      );
+      rerender();
+    },
+    [exercise, currentDomain, feedback, rerender, setAnnouncement]
+  );
+
   useEffect(() => {
-    if (phase !== 'running' || !exercise || feedback || !currentSpec) return;
+    if ((phase !== 'running' && phase !== 'practice') || !exercise || feedback || !currentSpec)
+      return;
     const labels = diagnosticIntervals(currentSpec.interactionMode);
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -280,7 +321,8 @@ export function Diagnostic() {
       if (directIndex >= 0) {
         event.preventDefault();
         setSelectedInterval(labels[directIndex]);
-        handleAnswer(labels[directIndex]);
+        if (phase === 'practice') handlePracticeAnswer(labels[directIndex]);
+        else handleAnswer(labels[directIndex]);
         return;
       }
 
@@ -296,16 +338,27 @@ export function Diagnostic() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, exercise, feedback, currentSpec, selectedInterval, handleAnswer, playInterval]);
+  }, [
+    phase,
+    exercise,
+    feedback,
+    currentSpec,
+    selectedInterval,
+    handleAnswer,
+    handlePracticeAnswer,
+    playInterval,
+  ]);
 
   useEffect(() => {
     if (phase === 'complete' && result) {
       resultsHeadingRef.current?.focus();
     } else if (phase === 'domainDone') {
       domainDoneHeadingRef.current?.focus();
-    } else if (phase === 'running' && feedback) {
+    } else if (phase === 'domainIntro') {
+      introHeadingRef.current?.focus();
+    } else if ((phase === 'running' || phase === 'practice') && feedback) {
       nextTrialButtonRef.current?.focus();
-    } else if (phase === 'running' && exercise) {
+    } else if ((phase === 'running' || phase === 'practice') && exercise) {
       firstPlayButtonRef.current?.focus();
     }
   }, [exercise, feedback, phase, result]);
@@ -477,16 +530,68 @@ export function Diagnostic() {
             </span>
           </div>
 
-          {phase === 'running' && exercise && (
+          {/* Per-domain intro: plain-terms instructions plus an optional,
+              unscored example trial (issue #21). */}
+          {phase === 'domainIntro' && (
+            <div className="space-y-5">
+              <h3
+                ref={introHeadingRef}
+                tabIndex={-1}
+                className="text-lg font-semibold text-sky-300"
+              >
+                Before you start: how this test works
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-2 text-sm">
+                <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
+                  <h4 className="font-semibold text-slate-200 mb-1">What you hear</h4>
+                  <p className="text-slate-400">{currentSpec.intro.whatYouHear}</p>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
+                  <h4 className="font-semibold text-slate-200 mb-1">What changes</h4>
+                  <p className="text-slate-400">{currentSpec.intro.whatChanges}</p>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
+                  <h4 className="font-semibold text-slate-200 mb-1">What to listen for</h4>
+                  <p className="text-slate-400">{currentSpec.intro.listenFor}</p>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
+                  <h4 className="font-semibold text-slate-200 mb-1">How to answer</h4>
+                  <p className="text-slate-400">{currentSpec.intro.howToAnswer}</p>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <button
+                  onClick={startPractice}
+                  className="px-6 py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg text-sm"
+                >
+                  Try an example trial (not scored)
+                </button>
+                <button
+                  onClick={startDomain}
+                  className="px-6 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium rounded-lg text-sm"
+                >
+                  Skip — start scored trials
+                </button>
+                <p className="text-xs text-slate-500">
+                  The example walks you through one trial at an easy difficulty and reveals the
+                  correct answer with an explanation. It never counts toward your score.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {(phase === 'running' || phase === 'practice') && exercise && (
             <div className="space-y-6">
               <p className="text-sm text-slate-400 flex items-center gap-2">
                 <Play className="h-4 w-4" />
+                {phase === 'practice' ? 'Example — not scored. ' : ''}
                 {currentSpec.domain === 'timbre'
                   ? 'Does interval B have the same source timbre as interval A? Select A for same or B for different.'
                   : currentSpec.interactionMode === 'ab'
                     ? 'Listen to both intervals — which one contains the change?'
                     : 'Listen to all three intervals — which one is different?'}
               </p>
+              <p className="text-xs text-slate-500">{currentSpec.intro.listenFor}</p>
               <p className="text-xs text-slate-500">
                 Keyboard: Space or Enter plays the selected interval. Use A/B (or 1–3) to choose and
                 arrow keys to move between choices.
@@ -578,7 +683,9 @@ export function Diagnostic() {
                           onFocus={() => setSelectedInterval(label)}
                           onChange={() => setSelectedInterval(label)}
                           onClick={() => {
-                            if (!feedback) handleAnswer(label);
+                            if (feedback) return;
+                            if (phase === 'practice') handlePracticeAnswer(label);
+                            else handleAnswer(label);
                           }}
                           disabled={!!feedback}
                           className="h-4 w-4 shrink-0 accent-sky-500"
@@ -640,16 +747,32 @@ export function Diagnostic() {
                     The changed interval was <strong>{feedback.answer}</strong> · difficulty{' '}
                     {(exercise.level * 100).toFixed(0)}%
                   </p>
-                  <button
-                    ref={nextTrialButtonRef}
-                    onClick={() => {
-                      prepareExercise(battery.nextExercise());
-                      rerender();
-                    }}
-                    className="mt-3 px-6 py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg text-sm"
-                  >
-                    Next Trial
-                  </button>
+                  {phase === 'practice' && (
+                    <p className="text-sm text-slate-400 mt-2">
+                      That is the end of the example. It is not recorded and does not affect your
+                      score or the adaptive difficulty.
+                    </p>
+                  )}
+                  {phase === 'practice' ? (
+                    <button
+                      ref={nextTrialButtonRef}
+                      onClick={startDomain}
+                      className="mt-3 px-6 py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg text-sm"
+                    >
+                      Start scored trials
+                    </button>
+                  ) : (
+                    <button
+                      ref={nextTrialButtonRef}
+                      onClick={() => {
+                        prepareExercise(battery.nextExercise());
+                        rerender();
+                      }}
+                      className="mt-3 px-6 py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg text-sm"
+                    >
+                      Next Trial
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -703,7 +826,7 @@ export function Diagnostic() {
             </span>
           </div>
           <button
-            onClick={startDomain}
+            onClick={() => setPhase('domainIntro')}
             className="px-8 py-3 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg inline-flex items-center gap-2"
           >
             Start Assessment

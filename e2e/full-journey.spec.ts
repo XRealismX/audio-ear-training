@@ -46,6 +46,12 @@ test('landing through onboarding, diagnostic, training, settings, and reload kee
       continue;
     }
 
+    const skipIntro = page.getByRole('button', { name: 'Skip — start scored trials' });
+    if (await skipIntro.isVisible()) {
+      await skipIntro.click();
+      continue;
+    }
+
     const choices = page.locator('input[data-diagnostic-choice]:not([disabled])');
     if ((await choices.count()) > 0) {
       await choices.first().click();

@@ -77,6 +77,17 @@ export interface DomainTestSpec {
   ) => DiagnosticExercise;
   /** Validate a user response against the exercise. */
   checkResponse: (exercise: DiagnosticExercise, response: UserResponse) => boolean;
+  /** Plain-terms orientation shown before the domain's scored trials (issue #21). */
+  intro: {
+    /** What the intervals contain and how they are played. */
+    whatYouHear: string;
+    /** What differs between the reference and the changed interval. */
+    whatChanges: string;
+    /** The perceptual cue to attend to. */
+    listenFor: string;
+    /** How to respond in this domain's interaction mode. */
+    howToAnswer: string;
+  };
 }
 
 // ============================================================================
@@ -196,6 +207,15 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     domain: 'frequency',
     name: 'Frequency Discrimination',
     description: 'Parametric EQ JND with swept center frequency (200 Hz – 10 kHz)',
+    intro: {
+      whatYouHear:
+        'The same recording twice, back to back. One copy has a small EQ boost applied somewhere between 200 Hz and 10 kHz; the other is flat.',
+      whatChanges:
+        'A narrow parametric EQ boost at one center frequency. The boost gets smaller as the test narrows in on your threshold.',
+      listenFor:
+        'Tone color rather than loudness: the boosted version sounds slightly honky, thinner or brighter in one region of the spectrum.',
+      howToAnswer: 'Pick the interval (A or B) that contains the EQ boost.',
+    },
     engineType: 'quest',
     guessRate: 0.5, // 2AFC
     interactionMode: 'ab',
@@ -234,6 +254,15 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     domain: 'level',
     name: 'Level / Loudness',
     description: 'LUFS and true-peak level JND',
+    intro: {
+      whatYouHear:
+        'The same recording twice, back to back. One copy plays at a slightly different level than the other.',
+      whatChanges:
+        'The overall playback level by a small amount — from a few decibels down to a fraction of a decibel.',
+      listenFor:
+        'Loudness alone, not tone: ignore the character of the sound and judge only which version is louder or quieter.',
+      howToAnswer: 'Pick the interval (A or B) whose level has been changed.',
+    },
     engineType: 'staircase',
     guessRate: 0, // detection (same/different)
     interactionMode: 'ab',
@@ -264,6 +293,14 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     domain: 'pitch',
     name: 'Pitch Accuracy',
     description: 'Cents deviation JND (tuning discrimination)',
+    intro: {
+      whatYouHear: 'Two short tones, one in each interval. Both sit near the same pitch.',
+      whatChanges:
+        'One tone is exactly in tune; the other is detuned by a small number of cents, sharp or flat.',
+      listenFor:
+        'Steadiness: the detuned tone can sound slightly unstable or restless next to the in-tune one.',
+      howToAnswer: 'Pick the interval (A or B) whose tone is out of tune.',
+    },
     engineType: 'staircase',
     guessRate: 0,
     interactionMode: 'ab',
@@ -298,6 +335,15 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     domain: 'dynamics',
     name: 'Dynamics Perception',
     description: 'Compression threshold / ratio / attack / release JND',
+    intro: {
+      whatYouHear:
+        'The same recording twice, back to back. One copy is compressed; the other is not.',
+      whatChanges:
+        'A compressor on one version. As the test gets harder, the gain reduction becomes smaller and subtler.',
+      listenFor:
+        'How the loud parts behave: compression pulls peaks down, evens out the volume and can add a slight pumping movement.',
+      howToAnswer: 'Pick the interval (A or B) that is compressed.',
+    },
     engineType: 'staircase',
     guessRate: 0,
     interactionMode: 'ab',
@@ -337,6 +383,15 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     domain: 'spatial',
     name: 'Spatial Imaging',
     description: 'Panning angle, stereo width, phase correlation JND (3AFC)',
+    intro: {
+      whatYouHear:
+        'Three recordings of the same source. Two are panned exactly to the center; one is panned slightly to the left or right.',
+      whatChanges:
+        'The panned version sits off-center by a small angle. The angle shrinks as the test homes in on your threshold.',
+      listenFor:
+        'Position in the stereo field: judge whether the source sits dead center or leans to one side.',
+      howToAnswer: 'Choose the interval (1, 2 or 3) whose source is not centered.',
+    },
     engineType: 'afc',
     guessRate: 1 / 3, // 3AFC
     interactionMode: 'afc3',
@@ -369,6 +424,15 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     domain: 'spectral',
     name: 'Spectral Balance',
     description: 'Tilt EQ / shelf gain JND (broadband balance)',
+    intro: {
+      whatYouHear:
+        'The same full-range recording twice, back to back. One copy has a broad EQ tilt; the other is flat.',
+      whatChanges:
+        'A wide shelf that lifts or cuts everything above or below a crossover point — the whole spectrum leans darker or brighter, never at one single spot.',
+      listenFor:
+        'Overall balance: does one version lean brighter or darker across the entire sound, rather than changing in one narrow region?',
+      howToAnswer: 'Pick the interval (A or B) with the shelving EQ applied.',
+    },
     engineType: 'staircase',
     guessRate: 0,
     interactionMode: 'ab',
@@ -403,6 +467,15 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     domain: 'temporal',
     name: 'Temporal Resolution',
     description: 'Delay time / pre-delay JND',
+    intro: {
+      whatYouHear:
+        'The same recording twice, back to back. One copy is doubled with a very short delayed copy of itself; the other is dry.',
+      whatChanges:
+        'The delay time — from an audible slap echo down to a few milliseconds that blend into the original.',
+      listenFor:
+        'Coloration rather than echo: very short delays make the sound thinner, hollow or smeared instead of producing a distinct repeat.',
+      howToAnswer: 'Pick the interval (A or B) that contains the delayed copy.',
+    },
     engineType: 'quest',
     guessRate: 0.5, // 2AFC
     interactionMode: 'ab',
@@ -433,6 +506,15 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     domain: 'timbre',
     name: 'Timbre & Source Identification',
     description: 'Same/different source recognition with spaced categorical review',
+    intro: {
+      whatYouHear:
+        'A short recording of one source, then a second recording that either uses the same source or a different one from the same family.',
+      whatChanges:
+        'Interval B either repeats the source of interval A or swaps it — for example a close microphone swapped for a room microphone.',
+      listenFor:
+        'The character of the sound itself: brightness, distance and texture, rather than the notes being played.',
+      howToAnswer: 'Answer A if the source is the same, B if it is different.',
+    },
     engineType: 'fsrs',
     guessRate: 0.5,
     interactionMode: 'ab',
@@ -489,6 +571,15 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     domain: 'mix',
     name: 'Mix Balance & Masking',
     description: 'Relative-track level and frequency-conflict detection',
+    intro: {
+      whatYouHear:
+        'A short multitrack mix played twice, with the balance of several instruments in play.',
+      whatChanges:
+        'In one version a single track has been nudged up or down in level, or is being masked by a neighboring track in the same frequency range. The other version is the balanced reference.',
+      listenFor:
+        'Whether any one instrument sits wrong: too loud, too quiet, or buried under a neighboring part.',
+      howToAnswer: 'Pick the interval (A or B) whose mix balance has been changed.',
+    },
     engineType: 'custom',
     guessRate: 0.5,
     interactionMode: 'ab',

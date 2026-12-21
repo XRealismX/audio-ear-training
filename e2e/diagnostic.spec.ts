@@ -184,7 +184,12 @@ test('onboarding → nine-domain diagnostic → results → persistent dashboard
       .getByRole('radio')
       .first();
     if (!(await choice.isVisible())) {
-      await expect(choice.or(resultsHeading)).toBeVisible({ timeout: 5000 });
+      const skip = page.getByRole('button', { name: 'Skip — start scored trials' });
+      if (await skip.isVisible()) {
+        await skip.click();
+        continue;
+      }
+      await expect(choice.or(resultsHeading).or(skip)).toBeVisible({ timeout: 5000 });
       continue;
     }
 
@@ -204,7 +209,9 @@ test('onboarding → nine-domain diagnostic → results → persistent dashboard
     if (await nextTrial.isVisible()) {
       await nextTrial.click();
     } else {
-      await expect(choice.or(resultsHeading)).toBeVisible({ timeout: 5000 });
+      // The final trial of a domain auto-advances to its intro screen.
+      const skip = page.getByRole('button', { name: 'Skip — start scored trials' });
+      await expect(choice.or(resultsHeading).or(skip)).toBeVisible({ timeout: 5000 });
     }
   }
 
