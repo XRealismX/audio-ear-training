@@ -27,6 +27,9 @@ import {
 import type { DiagnosticResult, TrainingDomain } from '@/audio/types';
 import { renderDiagnosticExercise } from '@/diagnostic/audio';
 import { audioContextManager, startAudioBufferSource } from '@/audio/graph/audio-context';
+import { AudioVisualizer } from '../components/audio/AudioVisualizer';
+import { LevelMeters } from '../components/audio/LevelMeters';
+import { SpatialVisualizer } from '../components/audio/SpatialVisualizer';
 
 const DOMAIN_ICONS: Record<string, typeof BarChart2> = {
   frequency: BarChart2,
@@ -246,9 +249,15 @@ export function Diagnostic() {
     const labels = diagnosticIntervals(currentSpec.interactionMode);
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.matches('input, textarea, select, [contenteditable="true"]')) return;
+      if (
+        target?.matches('input:not([type="radio"]), textarea, select, [contenteditable="true"]')
+      ) {
+        return;
+      }
 
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+        // Arrows navigate the answer radios without answering; radios would
+        // otherwise move their native checked option as a side effect.
         event.preventDefault();
         const direction = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
         const currentIndex = Math.max(0, labels.indexOf(selectedInterval));
@@ -256,7 +265,7 @@ export function Diagnostic() {
         const nextLabel = labels[nextIndex];
         setSelectedInterval(nextLabel);
         document
-          .querySelector<HTMLButtonElement>(`[data-diagnostic-choice="${nextLabel}"]`)
+          .querySelector<HTMLInputElement>(`[data-diagnostic-choice="${nextLabel}"]`)
           ?.focus();
         return;
       }
@@ -275,8 +284,10 @@ export function Diagnostic() {
         return;
       }
 
-      // Native buttons already implement Space/Enter. Global shortcuts cover
-      // the diagnostic when focus is elsewhere on the page.
+      // Buttons and the answer radios implement their own activation; radios'
+      // native Space toggle is redundant because the checked state already
+      // follows selection. The global Space/Enter shortcut plays the selected
+      // interval when focus is elsewhere on the page.
       if (target?.closest('button')) return;
       if (event.key === ' ' || event.key === 'Enter') {
         event.preventDefault();
@@ -471,7 +482,7 @@ export function Diagnostic() {
               <p className="text-sm text-slate-400 flex items-center gap-2">
                 <Play className="h-4 w-4" />
                 {currentSpec.domain === 'timbre'
-                  ? 'Does interval B have the same source timbre as interval A? Choose A for same or B for different.'
+                  ? 'Does interval B have the same source timbre as interval A? Select A for same or B for different.'
                   : currentSpec.interactionMode === 'ab'
                     ? 'Listen to both intervals — which one contains the change?'
                     : 'Listen to all three intervals — which one is different?'}
@@ -481,6 +492,36 @@ export function Diagnostic() {
                 arrow keys to move between choices.
               </p>
               <div
+                role="group"
+                aria-label="Playback"
+                className="flex flex-wrap items-center justify-center gap-3"
+              >
+                {diagnosticIntervals(currentSpec.interactionMode).map((label) => {
+                  const isFirst = label === diagnosticIntervals(currentSpec.interactionMode)[0];
+                  return (
+                    <button
+                      key={label}
+                      ref={isFirst ? firstPlayButtonRef : undefined}
+                      type="button"
+                      onClick={() => playInterval(label)}
+                      disabled={playingInterval !== null}
+                      className="py-2 px-4 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors"
+                    >
+                      <Volume2 className="inline h-4 w-4 mr-2" />
+                      {playingInterval === label
+                        ? `Playing Interval ${label}`
+                        : `Play Interval ${label}`}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                role="radiogroup"
+                aria-label={
+                  currentSpec.domain === 'timbre'
+                    ? 'Was the timbre the same or different?'
+                    : 'Which interval changed?'
+                }
                 className={clsx(
                   'grid gap-4',
                   currentSpec.interactionMode === 'ab'
@@ -519,36 +560,37 @@ export function Diagnostic() {
                           </span>
                         )}
                       </div>
-                      <button
-                        ref={
-                          label === diagnosticIntervals(currentSpec.interactionMode)[0]
-                            ? firstPlayButtonRef
-                            : undefined
-                        }
-                        type="button"
-                        onClick={() => playInterval(label)}
-                        disabled={playingInterval !== null}
-                        className="w-full py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors"
+                      <label
+                        className={clsx(
+                          'flex items-center gap-3 w-full p-3 rounded-lg border transition-colors',
+                          feedback
+                            ? 'cursor-default border-slate-700'
+                            : selectedInterval === label
+                              ? 'border-sky-500 bg-sky-900/20'
+                              : 'border-slate-700 bg-slate-900/60 hover:border-slate-500'
+                        )}
                       >
-                        <Volume2 className="inline h-4 w-4 mr-2" />
-                        {playingInterval === label
-                          ? `Playing Interval ${label}`
-                          : `Play Interval ${label}`}
-                      </button>
-                      <button
-                        type="button"
-                        data-diagnostic-choice={label}
-                        onFocus={() => setSelectedInterval(label)}
-                        onClick={() => handleAnswer(label)}
-                        disabled={!!feedback}
-                        className="mt-3 w-full py-2 px-3 bg-sky-500 hover:bg-sky-600 disabled:bg-slate-700 text-slate-950 font-semibold rounded-lg text-sm"
-                      >
-                        {exercise.domain === 'timbre'
-                          ? label === 'A'
-                            ? 'Choose A — Same Timbre'
-                            : 'Choose B — Different Timbre'
-                          : `Choose Interval ${label}`}
-                      </button>
+                        <input
+                          type="radio"
+                          name="diagnostic-answer"
+                          data-diagnostic-choice={label}
+                          checked={selectedInterval === label}
+                          onFocus={() => setSelectedInterval(label)}
+                          onChange={() => setSelectedInterval(label)}
+                          onClick={() => {
+                            if (!feedback) handleAnswer(label);
+                          }}
+                          disabled={!!feedback}
+                          className="h-4 w-4 shrink-0 accent-sky-500"
+                        />
+                        <span className="text-sm font-medium text-slate-200">
+                          {exercise.domain === 'timbre'
+                            ? label === 'A'
+                              ? 'A — Same timbre'
+                              : 'B — Different timbre'
+                            : `Interval ${label}`}
+                        </span>
+                      </label>
                       {feedback && (
                         <p className="text-sm text-slate-400 mt-3">
                           {exercise.domain === 'timbre'
@@ -564,6 +606,18 @@ export function Diagnostic() {
                   );
                 })}
               </div>
+
+              {/* DAW-style visual feedback reuses the module visualizers; they
+                  mirror playback and never influence scoring. */}
+              <AudioVisualizer playbackKey={playingInterval} />
+              {currentSpec.domain === 'spatial' && (
+                <SpatialVisualizer
+                  buffer={playingInterval ? (buffers[playingInterval] ?? null) : null}
+                />
+              )}
+              {currentSpec.domain === 'level' && (
+                <LevelMeters buffer={playingInterval ? (buffers[playingInterval] ?? null) : null} />
+              )}
 
               {feedback && (
                 <div

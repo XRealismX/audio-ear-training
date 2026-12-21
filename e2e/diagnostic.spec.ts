@@ -60,7 +60,9 @@ async function verifyDomainAudio(page: Page, domain: string) {
 }
 
 async function verifyAnswerAudio(page: Page, domain: string) {
-  const announcement = (await page.getByRole('status').textContent()) ?? '';
+  // Scope to the sr-only feedback announcement: the visualizer can render a
+  // second role="status" element (reduced-motion notice).
+  const announcement = (await page.locator('p.sr-only[role="status"]').textContent()) ?? '';
   const correctLabel = announcement.match(/correct answer was ([AB123])/)?.[1];
   expect(correctLabel).toBeDefined();
 
@@ -176,7 +178,10 @@ test('onboarding → nine-domain diagnostic → results → persistent dashboard
   for (let guard = 0; guard < 300; guard++) {
     if (await resultsHeading.isVisible()) break;
     const choice = page
-      .getByRole('button', { name: /Choose Interval|Choose [AB] — (Same|Different) Timbre/ })
+      .getByRole('radiogroup', {
+        name: /Which interval changed|Was the timbre the same or different/,
+      })
+      .getByRole('radio')
       .first();
     if (!(await choice.isVisible())) {
       await expect(choice.or(resultsHeading)).toBeVisible({ timeout: 5000 });

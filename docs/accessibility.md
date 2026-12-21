@@ -63,7 +63,8 @@ pull request that changes these flows.
 - [ ] Confirm route title and page-heading announcements are useful and not
       duplicated.
 - [ ] Confirm onboarding step names and progress are announced.
-- [ ] Confirm each Play/Choose control has a distinct accessible name.
+- [ ] Confirm each Play control and answer radio has a distinct accessible name
+      (transport buttons are grouped separately from the response radio group).
 - [ ] Confirm correct/incorrect feedback, target descriptions, thresholds, and
       session completion are announced.
 - [ ] Confirm tab, tabpanel, dialog, radio, slider, progressbar, status, and
