@@ -303,12 +303,13 @@ export class AudioContextManager {
   }
 
   /** Create a soft-knee limiter curve for a given ceiling in dB. */
-  private createLimiterCurve(ceilingDb: number): Float32Array {
+  private createLimiterCurve(ceilingDb: number): Float32Array<ArrayBuffer> {
     const kneeDb = ceilingDb - 6; // Soft knee starts 6 dB below ceiling
     const linearCeiling = Math.pow(10, ceilingDb / 20);
     const linearKnee = Math.pow(10, kneeDb / 20);
     const samples = 1024;
-    const curve = new Float32Array(samples);
+    const buffer = new ArrayBuffer(samples * 4);
+    const curve: Float32Array<ArrayBuffer> = new Float32Array(buffer);
     for (let i = 0; i < samples; i++) {
       const x = (i / (samples - 1)) * 2 - 1; // -1 to 1
       const absX = Math.abs(x);
