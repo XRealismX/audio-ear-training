@@ -169,7 +169,8 @@ describe('Diagnostic assessment', () => {
 
     await click(user, screen.getByRole('button', { name: 'Skip — start scored trials' }));
     expect(screen.getByRole('button', { name: 'Play Interval A' })).toBeVisible();
-    expect(screen.getByTestId('lufs-value')).toBeVisible();
+    // Visualizer hidden during trial (issue #27 fix)
+    expect(screen.queryByTestId('lufs-value')).not.toBeInTheDocument();
   }, 15000);
 
   it('distinguishes the correct answer from an incorrect selected interval', async () => {
@@ -280,7 +281,8 @@ describe('Diagnostic assessment', () => {
 
     expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
     expect(screen.getByRole('group', { name: 'Playback' })).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Real-time audio analysis' })).toBeVisible();
+    // Visualizer hidden during playback (issue #27 fix)
+    expect(screen.queryByRole('region', { name: 'Real-time audio analysis' })).not.toBeInTheDocument();
 
     const playA = screen.getByRole('button', { name: 'Play Interval A' });
     expect(screen.getByRole('button', { name: 'Play Interval B' })).toBeVisible();
@@ -299,15 +301,26 @@ describe('Diagnostic assessment', () => {
     expect(Reflect.get(source, 'start')).toHaveBeenCalledOnce();
   });
 
-  it('renders DAW-style visual feedback alongside the response control', async () => {
+  it('hides DAW-style visual feedback during trial, shows after answer (issue #27)', async () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
     await startScoredTrials(user);
 
-    expect(screen.getByRole('region', { name: 'Real-time audio analysis' })).toBeVisible();
+    // During trial: no visual feedback (issue #27 fix)
+    expect(screen.queryByRole('region', { name: 'Real-time audio analysis' })).not.toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
     expect(screen.getAllByRole('radio')).toHaveLength(2);
+
+    // Answer the trial - visual feedback should appear
+    await click(user, screen.getByRole('radio', { name: 'Interval A' }));
+
+    // After answer: visual feedback should now be visible (while feedback is shown)
+    expect(screen.getByRole('region', { name: 'Real-time audio analysis' })).toBeVisible();
+
+    // Click Next Trial to advance - feedback clears, visualizer hides again
+    await click(user, screen.getByRole('button', { name: 'Next Trial' }));
+    expect(screen.queryByRole('region', { name: 'Real-time audio analysis' })).not.toBeInTheDocument();
   });
 
   it('explains each domain and offers an unscored example trial before scored trials', async () => {

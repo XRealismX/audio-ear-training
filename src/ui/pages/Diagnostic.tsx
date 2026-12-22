@@ -714,66 +714,68 @@ export function Diagnostic() {
                 })}
               </div>
 
-              {/* DAW-style visual feedback reuses the module visualizers; they
-                  mirror playback and never influence scoring. */}
-              <AudioVisualizer playbackKey={playingInterval} />
-              {currentSpec.domain === 'spatial' && (
-                <SpatialVisualizer
-                  buffer={playingInterval ? (buffers[playingInterval] ?? null) : null}
-                />
-              )}
-              {currentSpec.domain === 'level' && (
-                <LevelMeters buffer={playingInterval ? (buffers[playingInterval] ?? null) : null} />
-              )}
-
+              {/* DAW-style visual feedback: shown after answer to confirm what
+                  the correct stimulus looked like. Hidden during listening to
+                  avoid giving away the answer (issue #27). */}
               {feedback && (
-                <div
-                  className={clsx(
-                    'p-4 rounded-lg text-center',
-                    feedback.correct
-                      ? 'bg-emerald-900/30 border border-emerald-900/50'
-                      : 'bg-red-900/30 border border-red-900/50'
+                <>
+                  <AudioVisualizer playbackKey={playingInterval} />
+                  {currentSpec.domain === 'spatial' && (
+                    <SpatialVisualizer
+                      buffer={playingInterval ? (buffers[playingInterval] ?? null) : null}
+                    />
                   )}
-                >
-                  <p
+                  {currentSpec.domain === 'level' && (
+                    <LevelMeters buffer={playingInterval ? (buffers[playingInterval] ?? null) : null} />
+                  )}
+                  <div
                     className={clsx(
-                      'font-semibold',
-                      feedback.correct ? 'text-emerald-400' : 'text-red-400'
+                      'p-4 rounded-lg text-center',
+                      feedback.correct
+                        ? 'bg-emerald-900/30 border border-emerald-900/50'
+                        : 'bg-red-900/30 border border-red-900/50'
                     )}
                   >
-                    {feedback.correct ? 'Correct!' : 'Incorrect'}
-                  </p>
-                  <p className="text-sm text-slate-400 mt-1">
-                    The changed interval was <strong>{feedback.answer}</strong> · difficulty{' '}
-                    {(exercise.level * 100).toFixed(0)}%
-                  </p>
-                  {phase === 'practice' && (
-                    <p className="text-sm text-slate-400 mt-2">
-                      That is the end of the example. It is not recorded and does not affect your
-                      score or the adaptive difficulty.
+                    <p
+                      className={clsx(
+                        'font-semibold',
+                        feedback.correct ? 'text-emerald-400' : 'text-red-400'
+                      )}
+                    >
+                      {feedback.correct ? 'Correct!' : 'Incorrect'}
                     </p>
-                  )}
-                  {phase === 'practice' ? (
-                    <button
-                      ref={nextTrialButtonRef}
-                      onClick={startDomain}
-                      className="mt-3 px-6 py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg text-sm"
-                    >
-                      Start scored trials
-                    </button>
-                  ) : (
-                    <button
-                      ref={nextTrialButtonRef}
-                      onClick={() => {
-                        prepareExercise(battery.nextExercise());
-                        rerender();
-                      }}
-                      className="mt-3 px-6 py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg text-sm"
-                    >
-                      Next Trial
-                    </button>
-                  )}
-                </div>
+                    <p className="text-sm text-slate-400 mt-1">
+                      The changed interval was <strong>{feedback.answer}</strong> · difficulty{' '}
+                      {(exercise.level * 100).toFixed(0)}%
+                    </p>
+                    {phase === 'practice' && (
+                      <p className="text-sm text-slate-400 mt-2">
+                        That is the end of the example. It is not recorded and does not affect your
+                        score or the adaptive difficulty.
+                      </p>
+                    )}
+                    {phase === 'practice' ? (
+                      <button
+                        ref={nextTrialButtonRef}
+                        onClick={startDomain}
+                        className="mt-3 px-6 py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg text-sm"
+                      >
+                        Start scored trials
+                      </button>
+                    ) : (
+                      <button
+                        ref={nextTrialButtonRef}
+                        onClick={() => {
+                          prepareExercise(battery.nextExercise());
+                          rerender();
+                        }}
+                        className="mt-3 px-6 py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg text-sm"
+                      >
+                        Next Trial
+                      </button>
+                    )}
+                  </div>
+                </>
               )}
             </div>
           )}
