@@ -60,6 +60,9 @@ test-results/
 # Local issue/spec archive (GitHub Issues is the canonical tracker)
 .scratch/
 
+# Agent tooling (worktrees, session state, settings)
+.openclaude/
+
 # Hosting-provider files kept locally until a host is selected
 netlify.toml
 vercel.json
