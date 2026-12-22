@@ -282,7 +282,9 @@ describe('Diagnostic assessment', () => {
     expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
     expect(screen.getByRole('group', { name: 'Playback' })).toBeVisible();
     // Visualizer hidden during playback (issue #27 fix)
-    expect(screen.queryByRole('region', { name: 'Real-time audio analysis' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Real-time audio analysis' })
+    ).not.toBeInTheDocument();
 
     const playA = screen.getByRole('button', { name: 'Play Interval A' });
     expect(screen.getByRole('button', { name: 'Play Interval B' })).toBeVisible();
@@ -308,7 +310,9 @@ describe('Diagnostic assessment', () => {
     await startScoredTrials(user);
 
     // During trial: no visual feedback (issue #27 fix)
-    expect(screen.queryByRole('region', { name: 'Real-time audio analysis' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Real-time audio analysis' })
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
     expect(screen.getAllByRole('radio')).toHaveLength(2);
 
@@ -320,7 +324,9 @@ describe('Diagnostic assessment', () => {
 
     // Click Next Trial to advance - feedback clears, visualizer hides again
     await click(user, screen.getByRole('button', { name: 'Next Trial' }));
-    expect(screen.queryByRole('region', { name: 'Real-time audio analysis' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Real-time audio analysis' })
+    ).not.toBeInTheDocument();
   });
 
   it('explains each domain and offers an unscored example trial before scored trials', async () => {

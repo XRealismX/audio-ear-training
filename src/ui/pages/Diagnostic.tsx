@@ -726,7 +726,9 @@ export function Diagnostic() {
                     />
                   )}
                   {currentSpec.domain === 'level' && (
-                    <LevelMeters buffer={playingInterval ? (buffers[playingInterval] ?? null) : null} />
+                    <LevelMeters
+                      buffer={playingInterval ? (buffers[playingInterval] ?? null) : null}
+                    />
                   )}
                   <div
                     className={clsx(
