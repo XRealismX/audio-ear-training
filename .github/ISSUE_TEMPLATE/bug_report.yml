@@ -1,95 +1,56 @@
 name: Bug report
-description: Something is broken or behaves incorrectly. Exact reproduction steps can move this straight to ready-for-agent.
+description: Something is broken or behaves incorrectly
 labels:
   - needs-triage
 title: "[bug]: "
 body:
-  - type: markdown
-    attributes:
-      value: |
-        Thanks for filing a bug. The more precisely you fill this in, the less triage it needs: a fully specified report with exact repro steps gets moved to `ready-for-agent` and worked on directly.
-
-        - Reproduce on a fresh page load before writing the steps down.
-        - Search [existing issues](https://github.com/XRealismX/audio-ear-training/issues?q=is%3Aissue) first, open and closed.
-        - Something slow or heavy rather than wrong? File a **performance issue** instead. If unsure, file here: triage will re-route if performance fits better.
   - type: textarea
     id: summary
     attributes:
-      label: Summary
-      description: One or two sentences. What is broken?
-      placeholder: The interval quiz scores answers wrong when both notes play together.
+      label: What's broken?
+      description: One or two sentences
+      placeholder: The interval quiz scores answers wrong when both notes play together
     validations:
       required: true
   - type: textarea
-    id: reproduction-steps
+    id: steps
     attributes:
-      label: Reproduction steps
-      description: |
-        Numbered steps starting from a fresh page load, with exact values: note names, frequencies, quiz settings, URLs. Another person must be able to follow these and hit the bug.
+      label: Steps to reproduce
+      description: Numbered steps from a fresh page load
       placeholder: |
         1. Open http://localhost:3000/interval-quiz
-        2. Set interval type to "minor third"
-        3. Click "Play" twice in quick succession
+        2. Set interval to "minor third"
+        3. Click "Play" twice quickly
         4. Observe ...
     validations:
       required: true
   - type: textarea
-    id: expected-behavior
+    id: expected
     attributes:
-      label: Expected behavior
-      description: What should have happened instead?
+      label: What should happen?
+      placeholder: The second note should play after the first finishes
     validations:
       required: true
   - type: textarea
-    id: actual-behavior
+    id: actual
     attributes:
-      label: Actual behavior
-      description: What actually happened? Include anything that surprised you, even if it seems unrelated.
+      label: What actually happens?
+      placeholder: Both notes play at the same time
     validations:
       required: true
-  - type: dropdown
-    id: frequency
-    attributes:
-      label: How often does it happen?
-      options:
-        - "Always, 100% reproducible"
-        - "Often, more than half the time"
-        - "Sometimes, but reliably"
-        - "Rarely / flaky"
-        - "Happened once"
-    validations:
-      required: true
-  - type: textarea
-    id: error-output
-    attributes:
-      label: Console errors / warnings
-      description: |
-        Open DevTools (F12) → Console, reproduce the bug, and paste anything red here. AudioWorklet and Web Audio failures show up here too. Trim irrelevant noise.
-      render: shell
   - type: textarea
     id: environment
     attributes:
-      label: Environment
-      description: |
-        Web Audio behaves differently per browser, OS, and audio device, so this matters a lot for this project.
+      label: Environment (optional)
+      description: Browser, OS, audio device if relevant
       placeholder: |
-        - Browser + version: Chrome 142.0
+        - Browser: Chrome 142
         - OS: Windows 11
-        - Audio device: USB headphones, 48000 Hz (Windows Sound settings → device properties)
-        - Local dev or deployed site?
-    validations:
-      required: true
-  - type: textarea
-    id: worked-before
-    attributes:
-      label: Did this work before?
-      description: If yes, roughly when, and what changed since (browser update, new feature, dependency bump)? Leave blank if unsure. A reliable "worked before X" is the fastest path to a root cause.
+        - Audio: USB headphones
   - type: checkboxes
-    id: submission-checks
+    id: checks
     attributes:
       label: Before submitting
       options:
-        - label: I searched existing issues (open and closed) and found no duplicate
-          required: true
-        - label: I can still reproduce this right now
+        - label: I searched existing issues and found no duplicate
           required: true

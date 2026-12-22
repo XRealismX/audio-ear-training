@@ -1,55 +1,45 @@
 name: Spec / design question
-description: "An open question that needs investigation before work can start: architecture, DSP design, pedagogy. The answer gets written back to this issue and can be promoted into child tickets."
+description: An open question that needs investigation before work can start
 labels:
   - needs-triage
 title: "[spec]: "
 body:
-  - type: markdown
-    attributes:
-      value: |
-        Use this for questions that need answers before anything can be built: *how* should something work, *which* approach should we take, *what* does the research say. The answer gets written back to this issue, and once the direction is set it can be broken down into child tickets.
-
-        If you already know what to build and how, file a **feature request** instead.
-
-        Spec issues are usually filed by maintainers during planning. Contributors normally start with a feature request.
   - type: textarea
     id: question
     attributes:
       label: The question
-      description: One clear question. If you have several, file one spec issue per question and link them.
-      placeholder: Should interval playback use the AudioWorklet scheduler or plain oscillator scheduling with setTimeout?
+      description: One clear question
+      placeholder: Should interval playback use AudioWorklet scheduler or setTimeout?
     validations:
       required: true
   - type: textarea
     id: context
     attributes:
-      label: Background
-      description: Why does this question exist? What feature, bug, or decision raised it?
+      label: Why does this question exist?
+      description: What feature, bug, or decision raised it?
+      placeholder: We're adding directional interval playback and need to choose a scheduling approach
     validations:
       required: true
   - type: textarea
     id: constraints
     attributes:
-      label: Constraints and known facts
-      description: |
-        Technical limits, prior decisions, and domain definitions that narrow the answer. Link relevant ADRs in `docs/adr/` and terms in `GLOSSARY.md` where they apply.
+      label: Constraints / known facts (optional)
+      description: Technical limits, prior decisions, ADRs, glossary terms
+      placeholder: Must work offline, target <50ms latency, no server
   - type: textarea
-    id: success-criteria
+    id: success
     attributes:
-      label: What would settle this question?
-      description: The evidence or explanation that would let you close this issue and act on it. This decides how it gets investigated.
-      placeholder: A written recommendation with measured latency numbers from a spike, or a citation to documented Web Audio API behavior.
+      label: What would settle this?
+      description: Evidence or explanation that lets you close and act
+      placeholder: A recommendation with measured latency numbers from a spike
     validations:
       required: true
   - type: dropdown
-    id: investigation-kind
+    id: investigation
     attributes:
-      label: How should this be investigated?
-      description: Triage can override this choice. "Not sure" is a perfectly good answer.
+      label: How to investigate? (optional)
       options:
-        - "Reading primary sources (specs, docs, prior art)"
-        - "Building a throwaway prototype"
-        - "Stress-testing a proposed plan or decision"
-        - "Not sure, needs triage"
-    validations:
-      required: true
+        - Reading specs / docs / prior art
+        - Building a throwaway prototype
+        - Stress-testing a proposed plan
+        - Not sure, needs triage
