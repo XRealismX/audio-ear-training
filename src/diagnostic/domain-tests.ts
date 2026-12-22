@@ -206,10 +206,10 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
   {
     domain: 'frequency',
     name: 'Frequency Discrimination',
-    description: 'Parametric EQ JND with swept center frequency (200 Hz – 10 kHz)',
+    description: 'Parametric EQ JND with swept center frequency (20 Hz – 20 kHz)',
     intro: {
       whatYouHear:
-        'The same recording twice, back to back. One copy has a small EQ boost applied somewhere between 200 Hz and 10 kHz; the other is flat.',
+        'The same recording twice, back to back. One copy has a small EQ boost applied somewhere between 20 Hz and 20 kHz; the other is flat.',
       whatChanges:
         'A narrow parametric EQ boost at one center frequency. The boost gets smaller as the test narrows in on your threshold.',
       listenFor:
