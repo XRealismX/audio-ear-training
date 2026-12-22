@@ -19,6 +19,7 @@ export class AudioContextManager {
   private pendingCommands: WorkletCommand[] = [];
   private analyserNode: AnalyserNode | null = null;
   private outputGain: GainNode | null = null;
+  private safetyLimiter: WaveShaperNode | null = null;
   private nativeFilters: BiquadFilterNode[] = [];
   private workletLoadFailed = false;
   private selectedDeviceId: string | null = null;
@@ -71,7 +72,14 @@ export class AudioContextManager {
 
     // Set up output gain for master volume control
     this.outputGain = this.audioContext.createGain();
-    this.outputGain.connect(this.audioContext.destination);
+
+    // Add a hard safety limiter (-3 dB ceiling) to prevent hearing damage
+    this.safetyLimiter = this.audioContext.createWaveShaper();
+    this.safetyLimiter.curve = this.createLimiterCurve(-3); // -3 dB ceiling
+    this.safetyLimiter.oversample = '4x';
+
+    this.outputGain.connect(this.safetyLimiter);
+    this.safetyLimiter.connect(this.audioContext.destination);
 
     // A native Web Audio calibration chain keeps rendered exercises usable when
     // AudioWorklet or WASM is unavailable. Exercise DSP is rendered into buffers
@@ -294,13 +302,40 @@ export class AudioContextManager {
     return this.workletReady;
   }
 
+  /** Create a soft-knee limiter curve for a given ceiling in dB. */
+  private createLimiterCurve(ceilingDb: number): Float32Array {
+    const kneeDb = ceilingDb - 6; // Soft knee starts 6 dB below ceiling
+    const linearCeiling = Math.pow(10, ceilingDb / 20);
+    const linearKnee = Math.pow(10, kneeDb / 20);
+    const samples = 1024;
+    const curve = new Float32Array(samples);
+    for (let i = 0; i < samples; i++) {
+      const x = (i / (samples - 1)) * 2 - 1; // -1 to 1
+      const absX = Math.abs(x);
+      let y: number;
+      if (absX <= linearKnee) {
+        // Linear region below knee
+        y = x;
+      } else {
+        // Soft limiting above knee
+        const ratio = (absX - linearKnee) / (1 - linearKnee);
+        const limited = linearKnee + (linearCeiling - linearKnee) * (1 - Math.pow(1 - ratio, 2));
+        y = x >= 0 ? limited : -limited;
+      }
+      curve[i] = y;
+    }
+    return curve;
+  }
+
   getSelectedDeviceId(): string | null {
     return this.selectedDeviceId;
   }
 
   setMasterVolume(volume: number): void {
     if (this.outputGain) {
-      this.outputGain.gain.value = Math.max(0, volume);
+      // Hard safety limit: never exceed 0.5 (-6 dB) to protect hearing
+      const safeVolume = Math.min(Math.max(0, volume), 0.5);
+      this.outputGain.gain.value = safeVolume;
     }
   }
 

@@ -45,7 +45,7 @@ export function AudioProvider({
     error: null,
     sampleRate: 48000,
     latencyHint: 'interactive',
-    masterVolume: 1,
+    masterVolume: 0.2,
     availableOutputDevices: [],
     selectedDeviceId: null,
     initialize: async () => {},

@@ -90,6 +90,12 @@ class MockAudioContext {
     connect: vi.fn(),
     disconnect: vi.fn(),
   }));
+  createWaveShaper = vi.fn(() => ({
+    curve: new Float32Array(1024),
+    oversample: 'none',
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+  }));
   createDelay = vi.fn(() => ({
     delayTime: { value: 0 },
     connect: vi.fn(),
