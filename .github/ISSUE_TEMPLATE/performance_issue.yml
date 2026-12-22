@@ -1,22 +1,19 @@
 name: Performance issue
-description: Something is slow, janky, or too heavy
-labels:
-  - needs-triage
+description: Something is slow or heavy
+labels: [needs-triage]
 title: "[perf]: "
 body:
   - type: textarea
     id: symptom
     attributes:
-      label: What's slow or degraded?
+      label: What's slow?
       placeholder: Audio clicks when quiz starts playback
     validations:
       required: true
   - type: textarea
     id: measurements
     attributes:
-      label: Measurements (numbers with units)
-      description: DevTools timings, Lighthouse, or build output
-      render: shell
+      label: Measurements (with units)
       placeholder: |
         - Build size: 245 KB (budget 200 KB)
         - Interaction latency: 320ms
@@ -27,31 +24,15 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Open http://localhost:3000/interval-quiz
+        1. Open /interval-quiz
         2. Click "Play"
         3. Hear click
     validations:
       required: true
   - type: textarea
-    id: environment
+    id: env
     attributes:
       label: Environment
-      description: Browser, OS, hardware
-      placeholder: |
-        - Browser: Chrome 142
-        - OS: Windows 11
-        - CPU: i7-12700
+      placeholder: Chrome 142, Windows 11, i7-12700
     validations:
       required: true
-  - type: textarea
-    id: regression
-    attributes:
-      label: Did this used to be fast? (optional)
-      description: When did it get slower?
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Before submitting
-      options:
-        - label: I searched existing issues and found no duplicate
-          required: true

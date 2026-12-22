@@ -1,56 +1,41 @@
 name: Bug report
-description: Something is broken or behaves incorrectly
-labels:
-  - needs-triage
+description: Something is broken
+labels: [needs-triage]
 title: "[bug]: "
 body:
   - type: textarea
     id: summary
     attributes:
       label: What's broken?
-      description: One or two sentences
-      placeholder: The interval quiz scores answers wrong when both notes play together
+      placeholder: Interval quiz scores wrong when both notes play together
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Numbered steps from a fresh page load
       placeholder: |
-        1. Open http://localhost:3000/interval-quiz
+        1. Open /interval-quiz
         2. Set interval to "minor third"
         3. Click "Play" twice quickly
-        4. Observe ...
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
       label: What should happen?
-      placeholder: The second note should play after the first finishes
+      placeholder: Second note plays after first finishes
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
       label: What actually happens?
-      placeholder: Both notes play at the same time
+      placeholder: Both notes play at same time
     validations:
       required: true
   - type: textarea
-    id: environment
+    id: env
     attributes:
       label: Environment (optional)
-      description: Browser, OS, audio device if relevant
-      placeholder: |
-        - Browser: Chrome 142
-        - OS: Windows 11
-        - Audio: USB headphones
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Before submitting
-      options:
-        - label: I searched existing issues and found no duplicate
-          required: true
+      placeholder: Chrome 142, Windows 11, USB headphones

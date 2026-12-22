@@ -1,45 +1,31 @@
 name: Spec / design question
-description: An open question that needs investigation before work can start
-labels:
-  - needs-triage
+description: An open question needing investigation
+labels: [needs-triage]
 title: "[spec]: "
 body:
   - type: textarea
     id: question
     attributes:
       label: The question
-      description: One clear question
-      placeholder: Should interval playback use AudioWorklet scheduler or setTimeout?
+      placeholder: Should interval playback use AudioWorklet or setTimeout?
     validations:
       required: true
   - type: textarea
     id: context
     attributes:
-      label: Why does this question exist?
-      description: What feature, bug, or decision raised it?
-      placeholder: We're adding directional interval playback and need to choose a scheduling approach
+      label: Why does this matter?
+      placeholder: Adding directional interval playback, need scheduling approach
     validations:
       required: true
   - type: textarea
     id: constraints
     attributes:
-      label: Constraints / known facts (optional)
-      description: Technical limits, prior decisions, ADRs, glossary terms
-      placeholder: Must work offline, target <50ms latency, no server
+      label: Constraints (optional)
+      placeholder: Must work offline, <50ms latency, no server
   - type: textarea
     id: success
     attributes:
       label: What would settle this?
-      description: Evidence or explanation that lets you close and act
-      placeholder: A recommendation with measured latency numbers from a spike
+      placeholder: Recommendation with measured latency from a spike
     validations:
       required: true
-  - type: dropdown
-    id: investigation
-    attributes:
-      label: How to investigate? (optional)
-      options:
-        - Reading specs / docs / prior art
-        - Building a throwaway prototype
-        - Stress-testing a proposed plan
-        - Not sure, needs triage

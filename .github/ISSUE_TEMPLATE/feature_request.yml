@@ -1,44 +1,28 @@
 name: Feature request
-description: Propose a new exercise, capability, or improvement
-labels:
-  - needs-triage
+description: Propose a new capability
+labels: [needs-triage]
 title: "[feat]: "
 body:
   - type: textarea
     id: problem
     attributes:
       label: What problem are you solving?
-      description: What are you trying to do, and what's missing or annoying?
-      placeholder: As a learner practicing intervals, I can't tell which direction the interval went
+      placeholder: As a learner, I can't tell if the interval went up or down
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: What would you like to happen?
-      description: Stay outcome-focused, leave implementation open
-      placeholder: Show an arrow or label indicating ascending/descending
+      label: What should happen?
+      placeholder: Show an arrow indicating ascending/descending
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
-      label: How do we know it's done? (checklist)
-      description: Concrete, checkable outcomes
+      label: Acceptance criteria (checklist)
       placeholder: |
         - [ ] Arrow shows direction for each question
         - [ ] Score reflects direction correctly
     validations:
       required: true
-  - type: textarea
-    id: context
-    attributes:
-      label: Background / references (optional)
-      description: Pedagogy, existing apps, or research behind this
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Before submitting
-      options:
-        - label: I searched existing issues and found no duplicate
-          required: true
