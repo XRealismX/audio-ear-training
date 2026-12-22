@@ -1,28 +1,19 @@
 name: Performance issue
 description: Something is slow or heavy
 labels: [needs-triage]
-title: "[perf]: "
+title: "[Performance]: "
 body:
   - type: textarea
     id: symptom
     attributes:
-      label: What's slow?
+      label: What feels slow or broken?
       placeholder: Audio clicks when quiz starts playback
     validations:
       required: true
   - type: textarea
-    id: measurements
+    id: when
     attributes:
-      label: Measurements (with units)
-      placeholder: |
-        - Build size: 245 KB (budget 200 KB)
-        - Interaction latency: 320ms
-    validations:
-      required: true
-  - type: textarea
-    id: steps
-    attributes:
-      label: Steps to reproduce
+      label: When does it happen?
       placeholder: |
         1. Open /interval-quiz
         2. Click "Play"
@@ -32,7 +23,7 @@ body:
   - type: textarea
     id: env
     attributes:
-      label: Environment
+      label: Your setup
       placeholder: Chrome 142, Windows 11, i7-12700
     validations:
       required: true
