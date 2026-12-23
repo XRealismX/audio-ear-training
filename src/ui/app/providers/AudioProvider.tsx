@@ -61,8 +61,28 @@ export function AudioProvider({
       const devices = await navigator.mediaDevices.enumerateDevices();
       const outputDevices = devices.filter((d) => d.kind === 'audiooutput');
       setState((prev) => ({ ...prev, availableOutputDevices: outputDevices }));
+
+      // If devices have no labels, request permission to unlock them
+      const hasUnlabeledDevices = outputDevices.some((d) => !d.label);
+      if (hasUnlabeledDevices) {
+        await requestDevicePermission();
+        // Re-enumerate after permission grant
+        const updatedDevices = await navigator.mediaDevices.enumerateDevices();
+        const updatedOutputDevices = updatedDevices.filter((d) => d.kind === 'audiooutput');
+        setState((prev) => ({ ...prev, availableOutputDevices: updatedOutputDevices }));
+      }
     } catch (error) {
       console.warn('Failed to enumerate devices:', error);
+    }
+  }, []);
+
+  const requestDevicePermission = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+    } catch (error) {
+      // Permission denied or not available - device labels will remain unavailable
+      console.debug('Could not request device permission:', error);
     }
   }, []);
 
