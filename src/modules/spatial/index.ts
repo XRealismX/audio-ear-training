@@ -3,7 +3,6 @@
  */
 
 import type {
-  AudioBufferSpec,
   DifficultyParams,
   EngineState,
   ExerciseInstance,
@@ -17,6 +16,7 @@ import type {
 import { AFCEngine as SharedAFCEngine, type AFCAlternatives } from '@/progression/afc-engine';
 import { mulberry32 } from '@/progression/rng';
 import { spatialValuesToProcessing } from './adjust-match';
+import { createRovingReferenceTestPairWithProcessing } from '@/audio/exercise-utils';
 
 export * from './adjust-match';
 
@@ -113,12 +113,7 @@ export function generateSpatialExercise(
   const answerRng = mulberry32(seed ^ 0xa5a5);
   const correctInterval = 1 + Math.floor(answerRng() * 3);
   const correctAnswer = answerRng() < 0.5 ? 'A' : 'B';
-  const generator: AudioBufferSpec['generator'] = {
-    type: 'noise',
-    color: 'pink',
-    duration: 2,
-    seed,
-  };
+
   const referenceParams: SpatialProcessingParams = {
     pan: 0,
     width: 1,
@@ -127,23 +122,26 @@ export function generateSpatialExercise(
     delayChannel: 'right',
   };
 
+  // Roving reference: different seeds for reference and test
+  const { reference, test } = createRovingReferenceTestPairWithProcessing(
+    seed,
+    (s) => ({ type: 'noise' as const, color: 'pink' as const, duration: 2, seed: s }),
+    [{ type: 'spatial', params: referenceParams }],
+    (s) => ({ type: 'noise' as const, color: 'pink' as const, duration: 2, seed: s }),
+    [{ type: 'spatial', params: spatialValuesToProcessing(params) }]
+  );
+
   return {
     id: `spatial:${level.toFixed(3)}:${seed}`,
     moduleId: 'spatial',
     seed,
     difficulty: params,
-    reference: {
-      generator,
-      processingChain: [{ type: 'spatial', params: referenceParams }],
-    },
-    test: {
-      generator,
-      processingChain: [{ type: 'spatial', params: spatialValuesToProcessing(params) }],
-    },
+    reference,
+    test,
     correctAnswer,
     metadata: {
       generatedAt: Date.now(),
-      generatorVersion: '2.0.0',
+      generatorVersion: '3.0.0',
       correctInterval,
       nAFC: 3,
       perceptualParams: { description: getPerceptualDescription(params), ...params },

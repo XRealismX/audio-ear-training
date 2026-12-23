@@ -3,8 +3,6 @@
  */
 
 import type {
-  AudioBufferSpec,
-  CompressorParams,
   DifficultyParams,
   DynamicsProcessorType,
   EngineState,
@@ -16,6 +14,7 @@ import type {
   UserResponse,
 } from '@/audio/types';
 import { StaircaseEngine as SharedStaircaseEngine } from '@/progression/staircase-engine';
+import { createRovingReferenceTestPairWithProcessing } from '@/audio/exercise-utils';
 
 export * from './adjust-match';
 
@@ -119,33 +118,46 @@ export function generateDynamicsExercise(
   const answerRng = mulberry32(seed ^ 0xa5a5);
   const correctInterval = answerRng() < 0.5 ? 1 : 2;
   const multipleChoice = createMultipleChoice(params, answerRng);
-  const generator: AudioBufferSpec['generator'] = {
-    type: 'noise',
-    color: 'pink',
-    duration: 2.4,
+
+  // Roving reference: different seeds for reference and test
+  const { reference, test } = createRovingReferenceTestPairWithProcessing(
     seed,
-    bursts: { interval: 0.6, duration: 0.24, attack: 0.005, release: 0.08 },
-  };
-  const processing: CompressorParams = {
-    threshold: params.threshold,
-    ratio: params.ratio,
-    attack: params.attack / 1000,
-    release: params.release / 1000,
-    knee: params.type === 'compressor' ? 6 : params.type === 'expander' ? 12 : 0,
-    mode: params.type,
-  };
+    (s) => ({
+      type: 'noise' as const,
+      color: 'pink' as const,
+      duration: 2.4,
+      seed: s,
+      bursts: { interval: 0.6, duration: 0.24, attack: 0.005, release: 0.08 },
+    }),
+    [],
+    (s) => ({
+      type: 'noise' as const,
+      color: 'pink' as const,
+      duration: 2.4,
+      seed: s,
+      bursts: { interval: 0.6, duration: 0.24, attack: 0.005, release: 0.08 },
+    }),
+    [{ type: 'compressor' as const, params: {
+      threshold: params.threshold,
+      ratio: params.ratio,
+      attack: params.attack / 1000,
+      release: params.release / 1000,
+      knee: params.type === 'compressor' ? 6 : params.type === 'expander' ? 12 : 0,
+      mode: params.type,
+    }}]
+  );
 
   return {
     id: `dynamics:${Math.min(1, Math.max(0, level)).toFixed(3)}:${seed}`,
     moduleId: 'dynamics',
     seed,
     difficulty: params,
-    reference: { generator, processingChain: [] },
-    test: { generator, processingChain: [{ type: 'compressor', params: processing }] },
+    reference,
+    test,
     correctAnswer: correctInterval === 1 ? 'A' : 'B',
     metadata: {
       generatedAt: Date.now(),
-      generatorVersion: '1.0.0',
+      generatorVersion: '2.0.0',
       correctInterval,
       correctIndex: multipleChoice.correctIndex,
       multipleChoice: {

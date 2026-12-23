@@ -1,7 +1,6 @@
 /** Distortion & Saturation Trainer — harmonic waveshaping discrimination. */
 
 import type {
-  AudioBufferSpec,
   DifficultyParams,
   DistortionParams,
   DistortionType,
@@ -13,6 +12,7 @@ import type {
 } from '@/audio/types';
 import { AFCEngine } from '@/progression/afc-engine';
 import { mulberry32 } from '@/progression/rng';
+import { createRovingReferenceTestPairWithProcessing } from '@/audio/exercise-utils';
 
 export const DISTORTION_TYPES = [
   'tube',
@@ -70,27 +70,41 @@ export function generateDistortionExercise(
   const params = difficultyToParams(level, seed);
   const answerRng = mulberry32(seed ^ 0xa5a5);
   const correctInterval = answerRng() < 0.5 ? 1 : 2;
-  const generator: AudioBufferSpec['generator'] = {
-    type: 'oscillator',
-    params: { type: 'sawtooth', frequency: 110 + answerRng() * 110 },
-    duration: 2,
+
+  // Roving reference: different seeds for reference and test
+  // Note: oscillator uses seed for phase initialization
+  const oscillatorFreq = 110 + answerRng() * 110;
+  const { reference, test } = createRovingReferenceTestPairWithProcessing(
     seed,
-    timbre: 'piano',
-  };
+    (s) => ({
+      type: 'oscillator' as const,
+      params: { type: 'sawtooth' as const, frequency: oscillatorFreq },
+      duration: 2,
+      seed: s,
+      timbre: 'piano',
+    }),
+    [],
+    (s) => ({
+      type: 'oscillator' as const,
+      params: { type: 'sawtooth' as const, frequency: oscillatorFreq },
+      duration: 2,
+      seed: s,
+      timbre: 'piano',
+    }),
+    [{ type: 'distortion' as const, params: distortionProcessingParams(params) }]
+  );
+
   return {
     id: `distortion:${level.toFixed(3)}:${seed}`,
     moduleId: 'distortion',
     seed,
     difficulty: params,
-    reference: { generator, processingChain: [] },
-    test: {
-      generator,
-      processingChain: [{ type: 'distortion', params: distortionProcessingParams(params) }],
-    },
+    reference,
+    test,
     correctAnswer: correctInterval === 1 ? 'A' : 'B',
     metadata: {
       generatedAt: Date.now(),
-      generatorVersion: '1.0.0',
+      generatorVersion: '2.0.0',
       correctInterval,
       typeOptions: [...DISTORTION_TYPES],
       perceptualParams: { description: describe(params), ...params },

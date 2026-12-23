@@ -7,6 +7,7 @@
 import type { ExerciseInstance, DifficultyParams } from '@/audio/types';
 import { generateId } from '@/storage/db';
 import { responseParamsToAdjustBands } from './adjust-match';
+import { createRovingReferenceTestPair } from '@/audio/exercise-utils';
 
 // ============================================================================
 // Difficulty Parameter Mapping
@@ -121,27 +122,27 @@ export function generateEQExercise(
   const correctInterval = answerRng() < 0.5 ? 1 : 2; // 2AFC
   const correctIndex = Math.floor(answerRng() * 3); // multiple choice
 
-  // Audio specs: reference = flat pink noise, test = same noise through the EQ.
-  // Both share the same noise seed so the only difference is the EQ.
-  const noiseSeed = seed;
-  const reference = {
-    generator: { type: 'noise' as const, color: 'pink' as const, duration: 2, seed: noiseSeed },
-    processingChain: [],
-  };
-  const test = {
-    generator: { type: 'noise' as const, color: 'pink' as const, duration: 2, seed: noiseSeed },
-    processingChain: [
-      {
-        type: 'biquad' as const,
-        params: {
-          type: params.filterType,
-          frequency: params.centerFreq,
-          Q: params.q,
-          gain: params.gainDb,
-        },
+  // Audio specs: roving reference — both intervals use different noise seeds.
+  // This prevents memorization of a fixed reference stimulus.
+  // Reference: plain pink noise with seed = baseSeed
+  // Test: pink noise through EQ with seed = baseSeed ^ 0x5555
+  const { reference, test } = createRovingReferenceTestPair(
+    seed,
+    (s) => ({ type: 'noise' as const, color: 'pink' as const, duration: 2, seed: s }),
+    (s) => ({ type: 'noise' as const, color: 'pink' as const, duration: 2, seed: s })
+  );
+  // Apply EQ processing to test interval
+  test.processingChain = [
+    {
+      type: 'biquad' as const,
+      params: {
+        type: params.filterType,
+        frequency: params.centerFreq,
+        Q: params.q,
+        gain: params.gainDb,
       },
-    ],
-  };
+    },
+  ];
 
   return {
     id: generateId(),
@@ -153,7 +154,7 @@ export function generateEQExercise(
     correctAnswer,
     metadata: {
       generatedAt: Date.now(),
-      generatorVersion: '1.0.0',
+      generatorVersion: '2.0.0',
       correctInterval,
       correctIndex,
       perceptualParams: {

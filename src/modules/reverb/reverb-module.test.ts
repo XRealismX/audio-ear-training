@@ -15,7 +15,10 @@ describe('Reverb & Space Trainer', () => {
 
     const reference = first.reference;
     const test = first.test;
-    expect(reference.generator).toEqual(test.generator);
+    // Roving reference: test uses different seed (42 ^ 0x5555 = 21873)
+    expect(reference.generator).toMatchObject({ type: 'noise', color: 'pink', seed: 42 });
+    expect(test.generator).toMatchObject({ type: 'noise', color: 'pink', seed: 42 ^ 0x5555 });
+    expect(test.generator.seed).not.toBe(reference.generator.seed);
     expect(reference.processingChain).toEqual([]);
     expect(test.processingChain?.[0]).toMatchObject({ type: 'reverb' });
     expect(first.metadata.irBased).toBe(true);

@@ -1,7 +1,6 @@
 /** Reverb & Space Trainer — deterministic synthetic-room exercises. */
 
 import type {
-  AudioBufferSpec,
   DifficultyParams,
   ExerciseInstance,
   ProgressionEngine,
@@ -13,6 +12,7 @@ import type {
 } from '@/audio/types';
 import { QuestEngine } from '@/progression/quest-engine';
 import { mulberry32 } from '@/progression/rng';
+import { createRovingReferenceTestPairWithProcessing } from '@/audio/exercise-utils';
 
 export interface ReverbDifficultyParams extends DifficultyParams {
   decayTime: number; // seconds
@@ -66,28 +66,39 @@ export function generateReverbExercise(
   const params = difficultyToParams(level, seed);
   const answerRng = mulberry32(seed ^ 0xa5a5);
   const correctInterval = answerRng() < 0.5 ? 1 : 2;
-  const generator: AudioBufferSpec['generator'] = {
-    type: 'noise',
-    color: 'pink',
-    duration: 2,
+
+  // Roving reference: different seeds for reference and test
+  const { reference, test } = createRovingReferenceTestPairWithProcessing(
     seed,
-    bursts: { interval: 0.5, duration: 0.12, attack: 0.003, release: 0.04 },
-  };
+    (s) => ({
+      type: 'noise' as const,
+      color: 'pink' as const,
+      duration: 2,
+      seed: s,
+      bursts: { interval: 0.5, duration: 0.12, attack: 0.003, release: 0.04 },
+    }),
+    [],
+    (s) => ({
+      type: 'noise' as const,
+      color: 'pink' as const,
+      duration: 2,
+      seed: s,
+      bursts: { interval: 0.5, duration: 0.12, attack: 0.003, release: 0.04 },
+    }),
+    [{ type: 'reverb' as const, params: reverbProcessingParams(params, seed ^ 0x5555) }]
+  );
 
   return {
     id: `reverb:${level.toFixed(3)}:${seed}`,
     moduleId: 'reverb',
     seed,
     difficulty: params,
-    reference: { generator, processingChain: [] },
-    test: {
-      generator,
-      processingChain: [{ type: 'reverb', params: reverbProcessingParams(params, seed) }],
-    },
+    reference,
+    test,
     correctAnswer: correctInterval === 1 ? 'A' : 'B',
     metadata: {
       generatedAt: Date.now(),
-      generatorVersion: '1.0.0',
+      generatorVersion: '2.0.0',
       correctInterval,
       irBased: true,
       perceptualParams: { description: describe(params), ...params },

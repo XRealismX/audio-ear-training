@@ -49,7 +49,7 @@ describe('generateEQExercise — determinism', () => {
     expect(a.test).toEqual(b.test);
   });
 
-  it('produces audio specs: shared noise seed, biquad chain on test only', () => {
+  it('produces audio specs: roving reference — different seeds, biquad chain on test only', () => {
     const ex = generateEQExercise({ level: 0.6 }, 7);
     const ref = ex.reference as {
       generator: { seed?: number; color: string };
@@ -64,7 +64,10 @@ describe('generateEQExercise — determinism', () => {
     };
     expect(ref.generator.color).toBe('pink');
     expect(ref.processingChain).toEqual([]);
-    expect(ref.generator.seed).toBe(tst.generator.seed);
+    // Roving reference: test uses different seed (7 ^ 0x5555 = 21872)
+    expect(tst.generator.seed).toBe(7 ^ 0x5555);
+    expect(ref.generator.seed).toBe(7);
+    expect(tst.generator.seed).not.toBe(ref.generator.seed);
     expect(tst.processingChain.length).toBe(1);
     expect(tst.processingChain[0].type).toBe('biquad');
     expect(tst.processingChain[0].params.frequency).toBe(ex.difficulty.centerFreq as number);

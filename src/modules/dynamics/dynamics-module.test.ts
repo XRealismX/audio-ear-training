@@ -20,7 +20,10 @@ describe('Dynamics Trainer exercise generation', () => {
     expect(reference.generator).toMatchObject({ type: 'noise', color: 'pink', seed: 42 });
     expect(reference.generator).toHaveProperty('bursts');
     expect(reference.processingChain).toEqual([]);
-    expect(test.generator).toEqual(reference.generator);
+    // Roving reference: test uses different seed (42 ^ 0x5555 = 21873)
+    expect(test.generator).toMatchObject({ type: 'noise', color: 'pink', seed: 42 ^ 0x5555 });
+    expect(test.generator).toHaveProperty('bursts');
+    expect(test.generator.seed).not.toBe(reference.generator.seed);
     expect(test.processingChain).toHaveLength(1);
     expect(test.processingChain?.[0].type).toBe('compressor');
 

@@ -32,7 +32,9 @@ describe('Spatial Imaging exercise generation', () => {
     const reference = first.reference;
     const test = first.test;
     expect(reference.generator).toMatchObject({ type: 'noise', color: 'pink', seed: 42 });
-    expect(test.generator).toEqual(reference.generator);
+    // Roving reference: test uses different seed (42 ^ 0x5555 = 21873)
+    expect(test.generator).toMatchObject({ type: 'noise', color: 'pink', seed: 42 ^ 0x5555 });
+    expect(test.generator.seed).not.toBe(reference.generator.seed);
     expect(reference.processingChain?.[0].type).toBe('spatial');
     expect(test.processingChain?.[0].type).toBe('spatial');
     expect(reference.processingChain?.[0].params).toMatchObject({

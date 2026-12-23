@@ -13,6 +13,10 @@ describe('Distortion & Saturation Trainer', () => {
     expect(DISTORTION_TYPES).toContain(first.difficulty.type);
     const reference = first.reference;
     const test = first.test;
+    // Roving reference: test uses different seed (42 ^ 0x5555 = 21873)
+    expect(reference.generator).toMatchObject({ type: 'oscillator', seed: 42 });
+    expect(test.generator).toMatchObject({ type: 'oscillator', seed: 42 ^ 0x5555 });
+    expect(test.generator.seed).not.toBe(reference.generator.seed);
     expect(reference.processingChain).toEqual([]);
     expect(test.processingChain?.[0]).toMatchObject({ type: 'distortion' });
     expect((test.processingChain?.[0].params as DistortionParams).type).toBe(first.difficulty.type);
