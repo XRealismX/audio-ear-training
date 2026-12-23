@@ -28,12 +28,12 @@ export function createRovingReferenceTestPair(
   return {
     reference: {
       generator: referenceGenerator(referenceSeed),
-      processingChain: []
+      processingChain: [],
     },
     test: {
       generator: testGenerator(testSeed),
-      processingChain: []
-    }
+      processingChain: [],
+    },
   };
 }
 
@@ -60,12 +60,12 @@ export function createRovingReferenceTestPairWithProcessing(
   return {
     reference: {
       generator: referenceGenerator(referenceSeed),
-      processingChain: referenceProcessing
+      processingChain: referenceProcessing,
     },
     test: {
       generator: testGenerator(testSeed),
-      processingChain: testProcessing
-    }
+      processingChain: testProcessing,
+    },
   };
 }
 

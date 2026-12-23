@@ -137,14 +137,19 @@ export function generateDynamicsExercise(
       seed: s,
       bursts: { interval: 0.6, duration: 0.24, attack: 0.005, release: 0.08 },
     }),
-    [{ type: 'compressor' as const, params: {
-      threshold: params.threshold,
-      ratio: params.ratio,
-      attack: params.attack / 1000,
-      release: params.release / 1000,
-      knee: params.type === 'compressor' ? 6 : params.type === 'expander' ? 12 : 0,
-      mode: params.type,
-    }}]
+    [
+      {
+        type: 'compressor' as const,
+        params: {
+          threshold: params.threshold,
+          ratio: params.ratio,
+          attack: params.attack / 1000,
+          release: params.release / 1000,
+          knee: params.type === 'compressor' ? 6 : params.type === 'expander' ? 12 : 0,
+          mode: params.type,
+        },
+      },
+    ]
   );
 
   return {

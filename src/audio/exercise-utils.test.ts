@@ -84,8 +84,12 @@ describe('exercise-utils — roving reference utilities', () => {
 
   describe('createRovingReferenceTestPairWithProcessing', () => {
     it('applies processing chains to both intervals', () => {
-      const refProcessing = [{ type: 'biquad', params: { type: 'peaking', frequency: 1000, Q: 1, gain: 3 } }];
-      const testProcessing = [{ type: 'biquad', params: { type: 'peaking', frequency: 1000, Q: 1, gain: 6 } }];
+      const refProcessing = [
+        { type: 'biquad', params: { type: 'peaking', frequency: 1000, Q: 1, gain: 3 } },
+      ];
+      const testProcessing = [
+        { type: 'biquad', params: { type: 'peaking', frequency: 1000, Q: 1, gain: 6 } },
+      ];
 
       const { reference, test } = createRovingReferenceTestPairWithProcessing(
         42,
@@ -102,8 +106,12 @@ describe('exercise-utils — roving reference utilities', () => {
     });
 
     it('is deterministic', () => {
-      const refProcessing = [{ type: 'biquad', params: { type: 'peaking', frequency: 1000, Q: 1, gain: 3 } }];
-      const testProcessing = [{ type: 'biquad', params: { type: 'peaking', frequency: 1000, Q: 1, gain: 6 } }];
+      const refProcessing = [
+        { type: 'biquad', params: { type: 'peaking', frequency: 1000, Q: 1, gain: 3 } },
+      ];
+      const testProcessing = [
+        { type: 'biquad', params: { type: 'peaking', frequency: 1000, Q: 1, gain: 6 } },
+      ];
 
       const ex1 = createRovingReferenceTestPairWithProcessing(
         42,
