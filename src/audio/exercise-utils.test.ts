@@ -133,7 +133,7 @@ describe('exercise-utils — roving reference utilities', () => {
           (s) => ({ type: 'noise', color: 'pink', duration: 2, seed: s }),
           (s) => ({ type: 'noise', color: 'pink', duration: 2, seed: s })
         );
-        seeds.add(reference.generator.seed);
+        seeds.add(reference.generator.seed as number);
       }
       // All 100 trials should have unique reference seeds
       expect(seeds.size).toBe(100);
@@ -147,7 +147,7 @@ describe('exercise-utils — roving reference utilities', () => {
           (s) => ({ type: 'noise', color: 'pink', duration: 2, seed: s }),
           (s) => ({ type: 'noise', color: 'pink', duration: 2, seed: s })
         );
-        seeds.add(test.generator.seed);
+        seeds.add(test.generator.seed as number);
       }
       expect(seeds.size).toBe(100);
     });
