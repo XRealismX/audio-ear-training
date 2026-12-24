@@ -77,9 +77,14 @@ describe('recommendModules', () => {
     expect(recs.length).toBeLessThanOrEqual(MAX_RECOMMENDATIONS);
   });
 
-  it('recommends advanced modules and complementary temporal training', () => {
+  it('recommends advanced modules, aggregates split timbre domains, and ignores legacy timbre keys', () => {
     const recs = recommendModules(
-      { temporal: est(0.35), timbre: est(0.3), mix: est(0.4) },
+      {
+        temporal: est(0.35),
+        'timbre-discrimination': est(0.55),
+        'source-identification': est(0.25),
+        mix: est(0.4),
+      },
       { maxRecommendations: 6 }
     );
     expect(recs.map((recommendation) => recommendation.moduleId)).toEqual([
@@ -88,9 +93,14 @@ describe('recommendModules', () => {
       'reverb',
       'mix-balance',
     ]);
+    // Weakest link across timbre-discrimination (0.55) and source-identification (0.25) wins.
     expect(recs.find((recommendation) => recommendation.moduleId === 'timbre')?.reason).toContain(
-      'Timbre'
+      'Source Identification'
     );
+
+    const legacyRecs = recommendModules({ timbre: est(0.3), mix: est(0.4) });
+    expect(legacyRecs.map((recommendation) => recommendation.moduleId)).toEqual(['mix-balance']);
+    expect(describeThreshold('timbre', est(0.3))).toBe('timbre: 0.30');
   });
 
   it('uses target level default', () => {

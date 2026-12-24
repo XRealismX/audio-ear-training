@@ -10,11 +10,16 @@
  * threshold estimates (biggest opportunity for improvement).
  */
 
-import type { ModuleRecommendation, ThresholdEstimate, TrainingDomain } from '@/audio/types';
-import { DOMAIN_SPEC, getDomainSpec, type DomainTestSpec } from './domain-tests';
+import type {
+  DiagnosticDomain,
+  ModuleRecommendation,
+  ThresholdEstimate,
+  TrainingDomain,
+} from '@/audio/types';
+import { DOMAIN_SPEC, type DomainTestSpec } from './domain-tests';
 
 /** Primary module used for workload estimates and backward-compatible lookups. */
-export const DOMAIN_TO_MODULE: Record<TrainingDomain, string> = {
+export const DOMAIN_TO_MODULE: Record<DiagnosticDomain, string> = {
   frequency: 'eq',
   spectral: 'eq',
   pitch: 'pitch',
@@ -22,12 +27,13 @@ export const DOMAIN_TO_MODULE: Record<TrainingDomain, string> = {
   temporal: 'delay',
   spatial: 'spatial',
   level: 'level',
-  timbre: 'timbre',
+  'timbre-discrimination': 'timbre',
+  'source-identification': 'timbre',
   mix: 'mix-balance',
 };
 
 /** A domain may recommend complementary modules that train the same skill. */
-export const DOMAIN_TO_MODULES: Record<TrainingDomain, readonly string[]> = {
+export const DOMAIN_TO_MODULES: Record<DiagnosticDomain, readonly string[]> = {
   frequency: ['eq'],
   spectral: ['eq', 'distortion'],
   pitch: ['pitch'],
@@ -35,7 +41,8 @@ export const DOMAIN_TO_MODULES: Record<TrainingDomain, readonly string[]> = {
   temporal: ['delay', 'reverb'],
   spatial: ['spatial'],
   level: ['level'],
-  timbre: ['timbre'],
+  'timbre-discrimination': ['timbre'],
+  'source-identification': ['timbre'],
   mix: ['mix-balance'],
 };
 
@@ -83,16 +90,18 @@ export function recommendModules(
   // Aggregate domains per module
   const byModule = new Map<
     string,
-    { score: number; domain: TrainingDomain; estimate: ThresholdEstimate }
+    { score: number; domain: DiagnosticDomain; estimate: ThresholdEstimate }
   >();
   for (const [domain, estimate] of Object.entries(thresholds)) {
-    const moduleIds = DOMAIN_TO_MODULES[domain as TrainingDomain] ?? [];
+    const spec = DOMAIN_SPEC[domain as DiagnosticDomain];
+    if (!spec) continue;
+    const moduleIds = DOMAIN_TO_MODULES[domain as DiagnosticDomain] ?? [];
     for (const moduleId of moduleIds) {
       const existing = byModule.get(moduleId);
       if (!existing || estimate.value < existing.score) {
         byModule.set(moduleId, {
           score: estimate.value,
-          domain: domain as TrainingDomain,
+          domain: domain as DiagnosticDomain,
           estimate,
         });
       }
@@ -103,7 +112,7 @@ export function recommendModules(
   const ranked = [...byModule.entries()].sort((a, b) => a[1].score - b[1].score);
 
   return ranked.slice(0, maxRecs).map(([moduleId, { score, domain, estimate }], i) => {
-    const spec: DomainTestSpec = getDomainSpec(domain);
+    const spec: DomainTestSpec = DOMAIN_SPEC[domain];
     const physical = spec.levelToPhysical(score);
     const targetPhysical = spec.levelToPhysical(target);
     const sessions = Math.max(1, Math.ceil((target - score) / perSession));
@@ -125,7 +134,7 @@ export function recommendModules(
 
 /** Human-readable summary of a domain threshold in physical units. */
 export function describeThreshold(domain: TrainingDomain, estimate: ThresholdEstimate): string {
-  const spec = DOMAIN_SPEC[domain];
+  const spec = DOMAIN_SPEC[domain as DiagnosticDomain];
   if (!spec) return `${domain}: ${estimate.value.toFixed(2)}`;
   const p = spec.levelToPhysical(estimate.value);
   return `${spec.name}: ${p.label} ≈ ${p.value} ${p.unit} (±${spec.levelToPhysical(estimate.value + estimate.standardError).value} ${p.unit}, ${estimate.trials} trials)`;

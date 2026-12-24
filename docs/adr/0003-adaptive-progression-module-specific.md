@@ -15,7 +15,8 @@ Different training domains require different progression strategies:
 | Reverb/Delay | Temporal discrimination (ms, %) | QUEST staircase |
 | Distortion | Harmonic content detection | 2AFC staircase |
 | Pitch/Tuning | Cents deviation threshold | 1-up/1-down staircase |
-| Timbre/Source ID | Categorical accuracy | FSRS (retention) |
+| Timbre Discrimination | Same/different within-category rung | QUEST staircase (per ADR-0005) |
+| Source Identification | Categorical accuracy (4AFC, 16 stems) | FSRS (retention, per ADR-0005) |
 | Mix Balance | Multi-parameter interaction | Custom (Pareto frontier) |
 
 ## Decision

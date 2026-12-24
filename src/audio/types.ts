@@ -381,7 +381,7 @@ export interface ModuleProgress {
 
 export type EngineState = Record<string, unknown>;
 
-export type TrainingDomain =
+export type DiagnosticDomain =
   | 'frequency'
   | 'dynamics'
   | 'spatial'
@@ -389,8 +389,11 @@ export type TrainingDomain =
   | 'spectral'
   | 'level'
   | 'pitch'
-  | 'timbre'
+  | 'timbre-discrimination'
+  | 'source-identification'
   | 'mix';
+
+export type TrainingDomain = DiagnosticDomain | 'timbre';
 
 export interface ModuleRecommendation {
   moduleId: string;

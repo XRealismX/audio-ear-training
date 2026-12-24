@@ -418,6 +418,8 @@ const TRAINING_DOMAINS = new Set([
   'spectral',
   'level',
   'pitch',
+  'timbre-discrimination',
+  'source-identification',
   'timbre',
   'mix',
 ]);

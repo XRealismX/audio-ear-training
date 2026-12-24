@@ -12,12 +12,16 @@ import {
   Play,
   Volume2,
   Info,
+  AudioWaveform,
+  Mic2,
+  Layers,
 } from 'lucide-react';
 import { useUser } from '../app/providers/UserProvider';
 import { useCalibration } from '../app/providers/CalibrationProvider';
 import { clsx } from 'clsx';
 import {
   DiagnosticBattery,
+  DOMAIN_SPEC,
   getDomainSpec,
   getReferenceInterval,
   describeThreshold,
@@ -26,7 +30,7 @@ import {
   type DiagnosticExercise,
   type DiagnosticInterval,
 } from '@/diagnostic';
-import type { DiagnosticResult, TrainingDomain } from '@/audio/types';
+import type { DiagnosticDomain, DiagnosticResult } from '@/audio/types';
 import {
   DIAGNOSTIC_EXAMPLE_SEED,
   renderDiagnosticExercise,
@@ -45,6 +49,9 @@ const DOMAIN_ICONS: Record<string, typeof BarChart2> = {
   spectral: BarChart2,
   level: Target,
   pitch: Headphones,
+  'timbre-discrimination': AudioWaveform,
+  'source-identification': Mic2,
+  mix: Layers,
 };
 
 const DOMAIN_COLORS: Record<string, string> = {
@@ -55,6 +62,9 @@ const DOMAIN_COLORS: Record<string, string> = {
   spectral: 'rose',
   level: 'orange',
   pitch: 'indigo',
+  'timbre-discrimination': 'cyan',
+  'source-identification': 'violet',
+  mix: 'amber',
 };
 
 type PlaybackTarget = DiagnosticInterval | 'reference';
@@ -64,6 +74,7 @@ interface Feedback {
   answer: DiagnosticInterval;
   selected: DiagnosticInterval;
   difficulty: number;
+  summary: string;
 }
 
 export function Diagnostic() {
@@ -96,18 +107,18 @@ export function Diagnostic() {
   const [result, setResult] = useState<DiagnosticResult | null>(user?.diagnosticResult ?? null);
   const [lastEstimate, setLastEstimate] =
     useState<ReturnType<DiagnosticBattery['getEstimate']>>(null);
-  const [completedDomain, setCompletedDomain] = useState<TrainingDomain | null>(null);
+  const [completedDomain, setCompletedDomain] = useState<DiagnosticDomain | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const advanceTimerRef = useRef<number | null>(null);
   const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
-  const introRefBuffersRef = useRef<Partial<Record<TrainingDomain, AudioBuffer>>>({});
+  const introRefBuffersRef = useRef<Partial<Record<DiagnosticDomain, AudioBuffer>>>({});
   const introRefContextRef = useRef<AudioContext | null>(null);
   const firstPlayButtonRef = useRef<HTMLButtonElement | null>(null);
   const nextTrialButtonRef = useRef<HTMLButtonElement | null>(null);
   const domainDoneHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const introHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const completedDomainRef = useRef<TrainingDomain | null>(null);
+  const completedDomainRef = useRef<DiagnosticDomain | null>(null);
   const lastTrialAnnouncementRef = useRef('');
 
   const progress = battery.progress();
@@ -262,16 +273,23 @@ export function Diagnostic() {
       const response =
         spec.interactionMode === 'ab'
           ? { type: 'ab-choice' as const, choice: answer as 'A' | 'B' }
-          : { type: 'forced-choice' as const, interval: Number(answer) };
+          : spec.interactionMode === 'afc4'
+            ? { type: 'multiple-choice' as const, index: Number(answer) - 1 }
+            : { type: 'forced-choice' as const, interval: Number(answer) };
 
       const result = battery.submitResponse(response);
+      const summary = spec.ui.formatAnswerSummary(exercise);
       setFeedback({
         correct: result.correct,
         answer: exercise.correctAnswer,
         selected: answer,
         difficulty: exercise.level,
+        summary,
       });
-      const trialAnnouncement = `${result.correct ? 'Correct!' : 'Incorrect.'} The correct answer was ${exercise.correctAnswer}. Difficulty ${Math.round(exercise.level * 100)} percent.`;
+      const optionLabel = exercise.options
+        ? ` (${exercise.options[Number(exercise.correctAnswer) - 1]})`
+        : '';
+      const trialAnnouncement = `${result.correct ? 'Correct!' : 'Incorrect.'} The correct answer was ${exercise.correctAnswer}${optionLabel}. Difficulty ${Math.round(exercise.level * 100)} percent.`;
       lastTrialAnnouncementRef.current = trialAnnouncement;
       setAnnouncement(trialAnnouncement);
 
@@ -312,16 +330,23 @@ export function Diagnostic() {
       const response =
         spec.interactionMode === 'ab'
           ? { type: 'ab-choice' as const, choice: answer as 'A' | 'B' }
-          : { type: 'forced-choice' as const, interval: Number(answer) };
+          : spec.interactionMode === 'afc4'
+            ? { type: 'multiple-choice' as const, index: Number(answer) - 1 }
+            : { type: 'forced-choice' as const, interval: Number(answer) };
       const correct = spec.checkResponse(exercise, response);
+      const summary = spec.ui.formatAnswerSummary(exercise);
       setFeedback({
         correct,
         answer: exercise.correctAnswer,
         selected: answer,
         difficulty: exercise.level,
+        summary,
       });
+      const optionLabel = exercise.options
+        ? ` (${exercise.options[Number(exercise.correctAnswer) - 1]})`
+        : '';
       setAnnouncement(
-        `${correct ? 'Correct!' : 'Incorrect.'} The correct answer was ${exercise.correctAnswer}. This example is not scored.`
+        `${correct ? 'Correct!' : 'Incorrect.'} The correct answer was ${exercise.correctAnswer}${optionLabel}. This example is not scored.`
       );
       rerender();
     },
@@ -356,18 +381,33 @@ export function Diagnostic() {
       }
 
       const lowerKey = event.key.toLowerCase();
-      if (currentSpec.interactionMode === 'ab' && lowerKey === 'r') {
-        event.preventDefault();
-        if (currentSpec.domain === 'timbre') playInterval('A');
-        else playTrialReference();
-        return;
+      if (lowerKey === 'r') {
+        if (currentSpec.referenceMode === 'fixed-a') {
+          event.preventDefault();
+          playInterval('A');
+          return;
+        }
+        if (currentSpec.referenceMode === 'none') {
+          event.preventDefault();
+          playInterval('1');
+          return;
+        }
+        if (currentSpec.interactionMode === 'ab') {
+          event.preventDefault();
+          playTrialReference();
+          return;
+        }
       }
       const directIndex =
         currentSpec.interactionMode === 'ab'
           ? ['a', 'b'].indexOf(lowerKey)
-          : ['1', '2', '3'].indexOf(lowerKey) >= 0
-            ? ['1', '2', '3'].indexOf(lowerKey)
-            : ['a', 'b', 'c'].indexOf(lowerKey);
+          : currentSpec.interactionMode === 'afc4'
+            ? ['1', '2', '3', '4'].indexOf(lowerKey) >= 0
+              ? ['1', '2', '3', '4'].indexOf(lowerKey)
+              : ['a', 'b', 'c', 'd'].indexOf(lowerKey)
+            : ['1', '2', '3'].indexOf(lowerKey) >= 0
+              ? ['1', '2', '3'].indexOf(lowerKey)
+              : ['a', 'b', 'c'].indexOf(lowerKey);
       if (directIndex >= 0) {
         event.preventDefault();
         setSelectedInterval(labels[directIndex]);
@@ -383,7 +423,7 @@ export function Diagnostic() {
       if (target?.closest('button')) return;
       if (event.key === ' ' || event.key === 'Enter') {
         event.preventDefault();
-        playInterval(selectedInterval);
+        playInterval(currentSpec.referenceMode === 'none' ? '1' : selectedInterval);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -443,8 +483,8 @@ export function Diagnostic() {
             Diagnostic Complete
           </h1>
           <p className="text-slate-400 max-w-md mx-auto">
-            Your personalized training path has been created. We measured your threshold in all 9
-            domains and ranked the modules that will help you improve fastest.
+            Your personalized training path has been created. We measured your threshold in all{' '}
+            {progress.total} domains and ranked the modules that will help you improve fastest.
           </p>
         </div>
 
@@ -455,7 +495,28 @@ export function Diagnostic() {
           </h2>
           <ul className="space-y-4">
             {Object.entries(result.thresholds).map(([domain, est]) => {
-              const spec = getDomainSpec(domain as TrainingDomain);
+              const spec = DOMAIN_SPEC[domain as DiagnosticDomain];
+              if (!spec) {
+                const legacyName =
+                  domain === 'timbre'
+                    ? 'Timbre & Source Identification (legacy)'
+                    : `${domain} (legacy)`;
+                return (
+                  <li
+                    key={domain}
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm"
+                  >
+                    <span className="text-slate-400">{legacyName}</span>
+                    <span className="font-mono text-slate-300 sm:text-right">
+                      {Math.round(est.value * 100)}%
+                      <span className="block text-xs text-slate-500">
+                        {est.trials} trials · {Math.round(est.confidence * 100)}% confidence ·
+                        retake diagnostic to update
+                      </span>
+                    </span>
+                  </li>
+                );
+              }
               const physical = spec.levelToPhysical(est.value);
               const margin = 1.96 * est.standardError;
               const interval = [
@@ -540,7 +601,7 @@ export function Diagnostic() {
         </div>
         <h1 className="text-3xl font-bold">Diagnostic Assessment</h1>
         <p className="text-slate-400 mt-1">
-          9 adaptive domain tests · results shape your personalized training path
+          {progress.total} adaptive domain tests · results shape your personalized training path
         </p>
       </div>
 
@@ -612,18 +673,23 @@ export function Diagnostic() {
               </div>
               <div
                 role="region"
-                aria-label="Reference sound preview"
+                aria-label={
+                  currentSpec.referenceMode === 'none'
+                    ? 'Example source preview'
+                    : 'Reference sound preview'
+                }
                 className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-lg border border-sky-900/50 bg-sky-900/20 p-4 text-sm"
               >
                 <div className="space-y-1">
                   <h4 className="font-semibold text-sky-300 flex items-center gap-2">
                     <Volume2 className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                    Reference sound
+                    {currentSpec.referenceMode === 'none' ? 'Example source' : 'Reference sound'}
                   </h4>
                   <p className="text-slate-300">{currentSpec.intro.referenceSound}</p>
                   <p className="text-xs text-slate-400">
-                    Listen to the unchanged reference before starting so you know what to compare
-                    against.
+                    {currentSpec.referenceMode === 'none'
+                      ? 'Listen to an example source before starting so you know what to expect.'
+                      : 'Listen to the unchanged reference before starting so you know what to compare against.'}
                   </p>
                 </div>
                 <button
@@ -633,7 +699,13 @@ export function Diagnostic() {
                   className="shrink-0 py-2 px-4 bg-sky-950 hover:bg-sky-900 border border-sky-700 text-sky-200 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors"
                 >
                   <Volume2 className="inline h-4 w-4 mr-2" aria-hidden="true" />
-                  {playingTarget === 'reference' ? 'Playing Reference' : 'Play Reference Sound'}
+                  {currentSpec.referenceMode === 'none'
+                    ? playingTarget === 'reference'
+                      ? 'Playing Example'
+                      : 'Play Example Source'
+                    : playingTarget === 'reference'
+                      ? 'Playing Reference'
+                      : 'Play Reference Sound'}
                 </button>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -662,13 +734,9 @@ export function Diagnostic() {
               <p className="text-sm text-slate-400 flex items-center gap-2">
                 <Play className="h-4 w-4" aria-hidden="true" />
                 {phase === 'practice' ? 'Example — not scored. ' : ''}
-                {currentSpec.domain === 'timbre'
-                  ? 'Does interval B have the same source timbre as interval A? Select A for same or B for different.'
-                  : currentSpec.interactionMode === 'ab'
-                    ? 'Listen to both intervals — which one contains the change?'
-                    : 'Listen to all three intervals — which one is different?'}
+                {currentSpec.ui.trialPrompt}
               </p>
-              {currentSpec.interactionMode === 'ab' && (
+              {currentSpec.interactionMode === 'ab' && currentSpec.referenceMode !== 'none' && (
                 <div
                   aria-label="Reference sound context"
                   className="flex items-start gap-2.5 px-3 py-2.5 bg-sky-900/20 border border-sky-900/50 rounded-lg text-sm"
@@ -676,15 +744,15 @@ export function Diagnostic() {
                   <Info className="h-4 w-4 text-sky-400 flex-shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="space-y-0.5">
                     <p className="font-medium text-sky-300">
-                      {currentSpec.domain === 'timbre'
+                      {currentSpec.referenceMode === 'fixed-a'
                         ? `Reference (Interval A): ${currentSpec.intro.referenceSound}`
                         : `Reference: ${currentSpec.intro.referenceSound}`}
                     </p>
-                    <p className="text-xs text-slate-400">
-                      {currentSpec.domain === 'timbre'
-                        ? 'Interval A is always the reference sound. Compare Interval B against it to decide whether the source is the same or different.'
-                        : 'One of Interval A or B matches the reference; the other contains the change. Replay the reference anytime to refresh your ear.'}
-                    </p>
+                    {currentSpec.ui.referenceContextHint && (
+                      <p className="text-xs text-slate-400">
+                        {currentSpec.ui.referenceContextHint}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
@@ -692,55 +760,69 @@ export function Diagnostic() {
               <p className="text-xs text-slate-500">
                 {currentSpec.interactionMode === 'ab'
                   ? 'Keyboard: R plays the reference, Space or Enter plays the selected interval. Use A/B to choose and arrow keys to move between choices.'
-                  : 'Keyboard: Space or Enter plays the selected interval. Use 1–3 to choose and arrow keys to move between choices.'}
+                  : currentSpec.interactionMode === 'afc4'
+                    ? 'Keyboard: R, Space, or Enter plays the source. Use 1–4 (or A–D) to choose and arrow keys to move between choices.'
+                    : 'Keyboard: Space or Enter plays the selected interval. Use 1–3 to choose and arrow keys to move between choices.'}
               </p>
               <div
                 role="group"
                 aria-label="Playback"
                 className="flex flex-wrap items-center justify-center gap-3"
               >
-                {currentSpec.interactionMode === 'ab' && currentSpec.domain !== 'timbre' && (
+                {currentSpec.referenceMode === 'none' ? (
                   <button
+                    ref={firstPlayButtonRef}
                     type="button"
-                    onClick={playTrialReference}
-                    disabled={!trialReferenceBuffer || playingTarget !== null}
-                    className="py-2 px-4 bg-sky-950 hover:bg-sky-900 border border-sky-700 text-sky-200 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors"
+                    onClick={() => playInterval('1')}
+                    disabled={!buffers['1'] || playingTarget !== null}
+                    className="py-2 px-4 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors"
                   >
                     <Volume2 className="inline h-4 w-4 mr-2" aria-hidden="true" />
-                    {playingTarget === 'reference' ? 'Playing Reference' : 'Play Reference'}
+                    {playingTarget === '1' ? 'Playing Source' : 'Play Source'}
                   </button>
+                ) : (
+                  <>
+                    {currentSpec.interactionMode === 'ab' &&
+                      currentSpec.referenceMode === 'randomized' && (
+                        <button
+                          type="button"
+                          onClick={playTrialReference}
+                          disabled={!trialReferenceBuffer || playingTarget !== null}
+                          className="py-2 px-4 bg-sky-950 hover:bg-sky-900 border border-sky-700 text-sky-200 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors"
+                        >
+                          <Volume2 className="inline h-4 w-4 mr-2" aria-hidden="true" />
+                          {playingTarget === 'reference' ? 'Playing Reference' : 'Play Reference'}
+                        </button>
+                      )}
+                    {diagnosticIntervals(currentSpec.interactionMode).map((label) => {
+                      const isFirst = label === diagnosticIntervals(currentSpec.interactionMode)[0];
+                      return (
+                        <button
+                          key={label}
+                          ref={isFirst ? firstPlayButtonRef : undefined}
+                          type="button"
+                          onClick={() => playInterval(label)}
+                          disabled={playingTarget !== null}
+                          className="py-2 px-4 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors"
+                        >
+                          <Volume2 className="inline h-4 w-4 mr-2" aria-hidden="true" />
+                          {playingTarget === label
+                            ? `Playing Interval ${label}`
+                            : `Play Interval ${label}`}
+                        </button>
+                      );
+                    })}
+                  </>
                 )}
-                {diagnosticIntervals(currentSpec.interactionMode).map((label) => {
-                  const isFirst = label === diagnosticIntervals(currentSpec.interactionMode)[0];
-                  return (
-                    <button
-                      key={label}
-                      ref={isFirst ? firstPlayButtonRef : undefined}
-                      type="button"
-                      onClick={() => playInterval(label)}
-                      disabled={playingTarget !== null}
-                      className="py-2 px-4 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors"
-                    >
-                      <Volume2 className="inline h-4 w-4 mr-2" aria-hidden="true" />
-                      {playingTarget === label
-                        ? `Playing Interval ${label}`
-                        : `Play Interval ${label}`}
-                    </button>
-                  );
-                })}
               </div>
               <div
                 role="radiogroup"
-                aria-label={
-                  currentSpec.domain === 'timbre'
-                    ? 'Was the timbre the same or different?'
-                    : 'Which interval changed?'
-                }
+                aria-label={currentSpec.ui.answerGroupLabel}
                 className={clsx(
                   'grid gap-4',
-                  currentSpec.interactionMode === 'ab'
-                    ? 'grid-cols-1 sm:grid-cols-2'
-                    : 'grid-cols-1 sm:grid-cols-3'
+                  currentSpec.interactionMode === 'afc3'
+                    ? 'grid-cols-1 sm:grid-cols-3'
+                    : 'grid-cols-1 sm:grid-cols-2'
                 )}
               >
                 {diagnosticIntervals(currentSpec.interactionMode).map((label) => {
@@ -748,14 +830,32 @@ export function Diagnostic() {
                   const showWrongSelection =
                     !!feedback && !feedback.correct && feedback.selected === label;
                   const showReferenceBadge =
-                    exercise.domain === 'timbre'
+                    currentSpec.referenceMode === 'fixed-a'
                       ? label === 'A'
-                      : !!feedback && label !== exercise.correctAnswer;
+                      : currentSpec.referenceMode === 'randomized' &&
+                        !!feedback &&
+                        label !== exercise.correctAnswer;
+                  const cardTitle =
+                    currentSpec.interactionMode === 'afc4'
+                      ? `Option ${label}`
+                      : `Interval ${label}`;
+                  const feedbackDescription =
+                    currentSpec.referenceMode === 'fixed-a'
+                      ? label === 'A'
+                        ? exercise.referenceDescription
+                        : exercise.testDescription
+                      : currentSpec.referenceMode === 'none'
+                        ? label === exercise.correctAnswer
+                          ? exercise.testDescription
+                          : null
+                        : label === exercise.correctAnswer
+                          ? exercise.testDescription
+                          : exercise.referenceDescription;
                   return (
                     <div
                       key={label}
                       role="group"
-                      aria-label={`Interval ${label}`}
+                      aria-label={cardTitle}
                       className={clsx(
                         'p-4 sm:p-6 rounded-lg border-2 transition-all text-left',
                         showCorrect
@@ -766,7 +866,7 @@ export function Diagnostic() {
                       )}
                     >
                       <div className="flex items-center justify-between gap-2 mb-4">
-                        <span className="font-semibold">Interval {label}</span>
+                        <span className="font-semibold">{cardTitle}</span>
                         <div className="flex flex-wrap items-center justify-end gap-2">
                           {showReferenceBadge && (
                             <span className="inline-flex items-center px-2 py-0.5 text-xs rounded bg-sky-900/40 text-sky-300 border border-sky-800/60 font-medium">
@@ -811,23 +911,11 @@ export function Diagnostic() {
                           className="h-4 w-4 shrink-0 accent-sky-500"
                         />
                         <span className="text-sm font-medium text-slate-200">
-                          {exercise.domain === 'timbre'
-                            ? label === 'A'
-                              ? 'A — Same timbre'
-                              : 'B — Different timbre'
-                            : `Interval ${label}`}
+                          {currentSpec.ui.formatChoiceLabel(label, exercise)}
                         </span>
                       </label>
-                      {feedback && (
-                        <p className="text-sm text-slate-400 mt-3">
-                          {exercise.domain === 'timbre'
-                            ? label === 'A'
-                              ? exercise.referenceDescription
-                              : exercise.testDescription
-                            : label === exercise.correctAnswer
-                              ? exercise.testDescription
-                              : exercise.referenceDescription}
-                        </p>
+                      {feedback && feedbackDescription && (
+                        <p className="text-sm text-slate-400 mt-3">{feedbackDescription}</p>
                       )}
                     </div>
                   );
@@ -861,8 +949,7 @@ export function Diagnostic() {
                       {feedback.correct ? 'Correct!' : 'Incorrect'}
                     </p>
                     <p className="text-sm text-slate-400 mt-1">
-                      The changed interval was <strong>{feedback.answer}</strong> · difficulty{' '}
-                      {(exercise.level * 100).toFixed(0)}%
+                      {feedback.summary} · difficulty {(exercise.level * 100).toFixed(0)}%
                     </p>
                     {phase === 'practice' && (
                       <p className="text-sm text-slate-400 mt-2">
@@ -911,8 +998,7 @@ export function Diagnostic() {
                       : 'border-red-900/50 bg-red-900/30 text-red-400'
                   )}
                 >
-                  {feedback.correct ? 'Correct!' : 'Incorrect.'} The changed interval was{' '}
-                  <strong>{feedback.answer}</strong> · difficulty{' '}
+                  {feedback.correct ? 'Correct!' : 'Incorrect.'} {feedback.summary} · difficulty{' '}
                   {Math.round(feedback.difficulty * 100)}%
                 </p>
               )}

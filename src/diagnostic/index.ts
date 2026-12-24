@@ -1,7 +1,7 @@
 /**
  * Diagnostic engine — public API.
  *
- *  - `DOMAIN_TESTS` / `getDomainSpec`: the 9 domain test specifications
+ *  - `DOMAIN_TESTS` / `getDomainSpec`: the 10 domain test specifications
  *  - `DiagnosticBattery`: adaptive orchestrator producing a `DiagnosticResult`
  *  - `recommendModules`: priority-ranked module recommendations
  */

@@ -162,7 +162,7 @@ across reloads.
 
 ## Diagnostic and progression
 
-`src/diagnostic/` implements nine adaptive domain tests:
+`src/diagnostic/` implements ten adaptive domain tests:
 
 - Frequency
 - Dynamics
@@ -171,7 +171,8 @@ across reloads.
 - Spectral
 - Level
 - Pitch
-- Timbre
+- Timbre discrimination
+- Source identification
 - Mix balance and masking
 
 `DiagnosticBattery` controls domain order, trial submission, completion,
@@ -188,7 +189,8 @@ engines:
 | EQ, Reverb, and Delay             | QUEST                  |
 | Dynamics, Level, and Pitch        | Staircase              |
 | Spatial and Distortion            | AFC                    |
-| Timbre/source identification      | FSRS                   |
+| Timbre discrimination             | QUEST                  |
+| Source identification             | FSRS                   |
 | Mix balance and frequency masking | Custom Pareto frontier |
 
 Training pages own complete `ModuleProgress` records, including serialized
