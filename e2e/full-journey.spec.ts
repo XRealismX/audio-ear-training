@@ -36,34 +36,43 @@ test('landing through onboarding, diagnostic, training, settings, and reload kee
   await expect(page.getByRole('heading', { name: "You're Ready!" })).toBeVisible();
   await page.getByRole('button', { name: 'Start Diagnostic Assessment' }).click();
 
+  const resultsHeading = page.getByRole('heading', { name: 'Diagnostic Complete' });
+  const nextTrial = page.getByRole('button', { name: 'Next Trial', exact: true });
+  const skipIntro = page.getByRole('button', { name: 'Skip — start scored trials' });
+  const choices = page.locator('input[data-diagnostic-choice]:not([disabled])');
+
   await page.getByRole('button', { name: 'Start Assessment' }).click();
-  for (let step = 0; step < 400; step++) {
-    if (await page.getByRole('heading', { name: 'Diagnostic Complete' }).isVisible()) break;
+  for (let step = 0; step < 1000; step++) {
+    if (await resultsHeading.isVisible()) break;
 
-    const nextTrial = page.getByRole('button', { name: 'Next Trial', exact: true });
-    if (await nextTrial.isVisible()) {
-      await nextTrial.click();
-      continue;
-    }
-
-    const skipIntro = page.getByRole('button', { name: 'Skip — start scored trials' });
     if (await skipIntro.isVisible()) {
       await skipIntro.click();
       continue;
     }
 
-    const choices = page.locator('input[data-diagnostic-choice]:not([disabled])');
     if ((await choices.count()) > 0) {
       await choices.first().click();
+      if (await nextTrial.isVisible()) {
+        await nextTrial.click();
+      } else {
+        await expect(choices.first().or(skipIntro).or(nextTrial).or(resultsHeading)).toBeVisible({
+          timeout: 5000,
+        });
+      }
       continue;
     }
 
-    await page.waitForTimeout(50);
+    if (await nextTrial.isVisible()) {
+      await nextTrial.click();
+      continue;
+    }
+
+    await expect(choices.first().or(skipIntro).or(nextTrial).or(resultsHeading)).toBeVisible({
+      timeout: 5000,
+    });
   }
 
-  await expect(page.getByRole('heading', { name: 'Diagnostic Complete' })).toBeVisible({
-    timeout: 10000,
-  });
+  await expect(resultsHeading).toBeVisible({ timeout: 10000 });
   await page.getByRole('button', { name: 'View Dashboard' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
 
