@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { calculateIntegratedLUFS } from '@/audio/dsp/typescript/loudness';
-import { deriveSourceCharacter, renderDiagnosticExercise } from './audio';
-import { getDomainSpec, type DiagnosticExercise } from './domain-tests';
+import {
+  DIAGNOSTIC_EXAMPLE_SEED,
+  deriveSourceCharacter,
+  renderDiagnosticExercise,
+  renderDiagnosticReference,
+} from './audio';
+import {
+  DOMAIN_TESTS,
+  getDomainSpec,
+  getReferenceInterval,
+  type DiagnosticExercise,
+} from './domain-tests';
 
 function channels(buffer: AudioBuffer): Float32Array[] {
   return Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
@@ -86,5 +96,28 @@ describe('diagnostic audio', () => {
     }
     // Weighted color + stepped duration: most consecutive pairs should differ.
     expect(sameCharacter).toBeLessThan(8);
+  });
+
+  it('renders a non-silent reference preview matching the exercise reference buffer for every domain', () => {
+    const context = new AudioContext();
+    for (const spec of DOMAIN_TESTS) {
+      const preview = renderDiagnosticReference(context, spec.domain, DIAGNOSTIC_EXAMPLE_SEED);
+      expect(preview.numberOfChannels, `${spec.domain} channels`).toBe(2);
+      expect(preview.length, `${spec.domain} length`).toBeGreaterThan(0);
+      const previewChannels = channels(preview);
+      expect(
+        previewChannels.some((channel) => channel.some((sample) => sample !== 0)),
+        `${spec.domain} should not be silent`
+      ).toBe(true);
+
+      const exercise = spec.generateExercise(0.15, DIAGNOSTIC_EXAMPLE_SEED);
+      const buffers = renderDiagnosticExercise(context, exercise);
+      const expectedRef = buffers[getReferenceInterval(exercise)]!;
+      const expectedChannels = channels(expectedRef);
+      expect(preview.length, `${spec.domain} matches reference length`).toBe(expectedRef.length);
+      for (let c = 0; c < previewChannels.length; c++) {
+        expect(previewChannels[c].every((s, i) => s === expectedChannels[c][i])).toBe(true);
+      }
+    }
   });
 });
