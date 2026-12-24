@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { DiagnosticBattery, type SerializedBattery } from './battery';
 import { DOMAIN_TESTS, getDomainSpec } from './domain-tests';
 import { SimulatedObserver } from '@/progression/simulated-observer';
-import type { TrainingDomain } from '@/audio/types';
+import type { DiagnosticDomain } from '@/audio/types';
 
 const CONFIG = { userId: 'user-test-1', calibrationProfileId: 'cal-1', seedBase: 100 };
 
 /** True skill thresholds per domain (higher = more skilled). */
-const TRUE_THRESHOLDS: Record<TrainingDomain, number> = {
+const TRUE_THRESHOLDS: Record<DiagnosticDomain, number> = {
   frequency: 0.55,
   level: 0.25, // weakest -> 'level' module should be priority 1
   pitch: 0.65,
@@ -15,11 +15,12 @@ const TRUE_THRESHOLDS: Record<TrainingDomain, number> = {
   spatial: 0.45,
   spectral: 0.7,
   temporal: 0.6,
-  timbre: 0.5,
+  'timbre-discrimination': 0.5,
+  'source-identification': 0.5,
   mix: 0.55,
 };
 
-function makeObserver(domain: TrainingDomain, seed = 99): SimulatedObserver {
+function makeObserver(domain: DiagnosticDomain, seed = 99): SimulatedObserver {
   const spec = getDomainSpec(domain);
   return new SimulatedObserver({
     threshold: TRUE_THRESHOLDS[domain],
@@ -33,7 +34,7 @@ function makeObserver(domain: TrainingDomain, seed = 99): SimulatedObserver {
 /** Run the whole battery against simulated observers. */
 function runFullBattery(
   battery: DiagnosticBattery,
-  observers: Map<TrainingDomain, SimulatedObserver>
+  observers: Map<DiagnosticDomain, SimulatedObserver>
 ) {
   let guard = 0;
   while (!battery.isComplete() && guard++ < 500) {
@@ -113,7 +114,7 @@ describe('DiagnosticBattery — orchestration', () => {
   it('tracks progress across domains', () => {
     const battery = new DiagnosticBattery(CONFIG);
     const p0 = battery.progress();
-    expect(p0.total).toBe(9);
+    expect(p0.total).toBe(10);
     expect(p0.completed).toBe(0);
     expect(p0.percent).toBe(0);
     expect(p0.domains.every((d) => d.status === 'pending' || d.status === 'current')).toBe(true);
@@ -127,7 +128,7 @@ describe('DiagnosticBattery — orchestration', () => {
     }
     const p1 = battery.progress();
     expect(p1.completed).toBe(1);
-    expect(p1.percent).toBe(Math.round((1 / 9) * 100));
+    expect(p1.percent).toBe(Math.round((1 / 10) * 100));
     expect(p1.domains.find((d) => d.domain === 'frequency')?.status).toBe('complete');
     expect(p1.domains.find((d) => d.domain === 'frequency')?.estimate).not.toBeNull();
   });
@@ -167,14 +168,23 @@ describe('DiagnosticBattery — orchestration', () => {
     expect(exB.seed).toBe(exA.seed);
     expect(exB.stimulus).toEqual(exA.stimulus);
   });
-  it('persists FSRS source scheduling and custom mix objectives', () => {
+  it('schedules distinct unseen stems for source-identification FSRS and persists custom mix objectives', () => {
     const battery = new DiagnosticBattery(CONFIG);
-    battery.startDomain('timbre');
-    battery.nextExercise();
-    battery.submitOutcome(true);
-    const scheduled = battery.nextExercise();
-    expect(scheduled.stimulus.itemId).toEqual(expect.any(String));
-    expect(battery.getHistory('timbre')[0].difficulty.itemId).toEqual(expect.any(String));
+    battery.startDomain('source-identification');
+    const seenItems: string[] = [];
+    for (let i = 0; i < 16; i++) {
+      const ex = battery.nextExercise();
+      seenItems.push(String(ex.stimulus.itemId));
+      // Alternate correct/wrong so the block stays open through all 16 unique stems.
+      const res = battery.submitOutcome(i % 2 === 0);
+      expect(res.trial.response.type).toBe('multiple-choice');
+      if (i > 0) expect(seenItems[i]).not.toBe(seenItems[i - 1]);
+      if (res.domainComplete) break;
+    }
+    expect(new Set(seenItems).size).toBe(seenItems.length);
+    if (seenItems.length === 16) {
+      expect(new Set(seenItems).size).toBe(16);
+    }
 
     battery.startDomain('mix');
     const firstMix = battery.nextExercise();
@@ -193,7 +203,7 @@ describe('DiagnosticBattery — orchestration', () => {
 describe('DiagnosticBattery — full integration run with simulated observers', () => {
   it('produces a valid DiagnosticResult with accurate thresholds and recommendations', () => {
     const battery = new DiagnosticBattery(CONFIG);
-    const observers = new Map<TrainingDomain, SimulatedObserver>();
+    const observers = new Map<DiagnosticDomain, SimulatedObserver>();
     for (const spec of DOMAIN_TESTS) {
       observers.set(spec.domain, makeObserver(spec.domain, 1000 + DOMAIN_TESTS.indexOf(spec)));
     }
@@ -218,7 +228,7 @@ describe('DiagnosticBattery — full integration run with simulated observers', 
       expect(est.trials).toBeGreaterThanOrEqual(spec.minTrials);
       expect(est.trials).toBeLessThanOrEqual(spec.maxTrials);
       expect(est.standardError).toBeGreaterThanOrEqual(0);
-      if (spec.domain !== 'timbre' && spec.domain !== 'mix') {
+      if (spec.domain !== 'source-identification' && spec.domain !== 'mix') {
         expect(Math.abs(est.value - TRUE_THRESHOLDS[spec.domain])).toBeLessThan(0.2);
         expect(est.standardError).toBeGreaterThan(0);
       }

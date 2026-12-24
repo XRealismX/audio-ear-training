@@ -1,7 +1,7 @@
 /**
  * Diagnostic battery orchestrator.
  *
- * Runs the 9 domain tests in adaptive order (highest information first):
+ * Runs the 10 domain tests in adaptive order (highest information first):
  * before each domain block starts, remaining domains are ranked by
  * remaining uncertainty (current SE, normalized) times the domain's
  * information weight, so the least-converged, most foundational domain goes
@@ -13,15 +13,15 @@
  */
 
 import type {
+  DiagnosticDomain,
   DiagnosticResult,
   EngineState,
   ProgressionEngine,
   ThresholdEstimate,
-  TrainingDomain,
   Trial,
   UserResponse,
 } from '@/audio/types';
-import { createProgressionEngine, deserializeEngine } from '@/progression';
+import { createProgressionEngine, deserializeEngine, mulberry32 } from '@/progression';
 import {
   DOMAIN_TESTS,
   getDomainSpec,
@@ -38,7 +38,7 @@ export interface BatteryConfig {
 }
 
 interface DomainState {
-  domain: TrainingDomain;
+  domain: DiagnosticDomain;
   engine: ProgressionEngine;
   history: Trial[];
   exercise: DiagnosticExercise | null;
@@ -48,7 +48,7 @@ interface DomainState {
 }
 
 export interface DomainProgress {
-  domain: TrainingDomain;
+  domain: DiagnosticDomain;
   name: string;
   status: 'pending' | 'current' | 'complete';
   trials: number;
@@ -70,7 +70,7 @@ export interface SubmitResult {
 }
 
 interface SerializedDomainState {
-  domain: TrainingDomain;
+  domain: DiagnosticDomain;
   engineState: EngineState;
   history: Trial[];
   exercise: DiagnosticExercise | null;
@@ -82,12 +82,49 @@ interface SerializedDomainState {
 export interface SerializedBattery {
   version: 1;
   config: BatteryConfig;
-  currentDomain: TrainingDomain | null;
+  currentDomain: DiagnosticDomain | null;
   domains: SerializedDomainState[];
   trialIdCounter: number;
 }
 
-function createEngineFor(spec: DomainTestSpec): ProgressionEngine {
+function shuffleInPlace<T>(items: T[], rng: () => number): T[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+/**
+ * Deterministically shuffle a category-prefixed item pool round by round so
+ * consecutive sessions vary their starting stem while every round visits
+ * each category once before any stem repeats.
+ */
+function buildInterleavedPool(rawPool: readonly string[] | undefined, seed: number): string[] {
+  if (!rawPool || rawPool.length === 0) return [];
+  const rng = mulberry32(seed ^ 0x50c1d);
+  const groups = new Map<string, string[]>();
+  for (const itemId of rawPool) {
+    const separator = itemId.indexOf(':');
+    const key = separator >= 0 ? itemId.slice(0, separator) : itemId;
+    const bucket = groups.get(key) ?? [];
+    bucket.push(itemId);
+    groups.set(key, bucket);
+  }
+  const buckets = [...groups.values()].map((items) => shuffleInPlace([...items], rng));
+  const maxLen = Math.max(...buckets.map((items) => items.length));
+  const pool: string[] = [];
+  for (let slot = 0; slot < maxLen; slot++) {
+    const active = buckets.filter((items) => slot < items.length);
+    shuffleInPlace(active, rng);
+    for (const bucket of active) {
+      pool.push(bucket[slot]);
+    }
+  }
+  return pool;
+}
+
+function createEngineFor(spec: DomainTestSpec, seedBase: number): ProgressionEngine {
   switch (spec.engineType) {
     case 'quest':
       return createProgressionEngine('quest', spec.domain, {
@@ -117,7 +154,10 @@ function createEngineFor(spec: DomainTestSpec): ProgressionEngine {
       });
     case 'fsrs':
       return createProgressionEngine('fsrs', spec.domain, {
-        fsrs: { minReviewsToAdvance: spec.minTrials },
+        fsrs: {
+          minReviewsToAdvance: spec.minTrials,
+          itemPool: buildInterleavedPool(spec.itemPool, seedBase),
+        },
       });
     case 'custom':
       return createProgressionEngine('custom', spec.domain);
@@ -128,17 +168,18 @@ function createEngineFor(spec: DomainTestSpec): ProgressionEngine {
 
 export class DiagnosticBattery {
   private config: BatteryConfig;
-  private states: Map<TrainingDomain, DomainState>;
-  private current: TrainingDomain | null = null;
+  private states: Map<DiagnosticDomain, DomainState>;
+  private current: DiagnosticDomain | null = null;
   private trialIdCounter = 0;
 
   constructor(config: BatteryConfig, serialized?: SerializedBattery) {
     this.config = { seedBase: 1, ...config };
     this.states = new Map();
+    const seedBase = this.config.seedBase ?? 1;
     for (const spec of DOMAIN_TESTS) {
       this.states.set(spec.domain, {
         domain: spec.domain,
-        engine: createEngineFor(spec),
+        engine: createEngineFor(spec, seedBase),
         history: [],
         exercise: null,
         estimate: null,
@@ -163,7 +204,7 @@ export class DiagnosticBattery {
    * uncertainty x information gain, highest first. Unstarted domains count as
    * fully uncertain (normalized SE = 1); started ones scale by SE/initialSE.
    */
-  nextDomain(): TrainingDomain | null {
+  nextDomain(): DiagnosticDomain | null {
     const remaining = DOMAIN_TESTS.filter((s) => !this.states.get(s.domain)!.completed);
     if (remaining.length === 0) return null;
     const scored = remaining.map((spec) => {
@@ -192,7 +233,7 @@ export class DiagnosticBattery {
    * toward 0 as the engine converges). Public so callers/tests can inspect
    * the adaptive ordering rationale.
    */
-  domainUncertainty(domain: TrainingDomain): number {
+  domainUncertainty(domain: DiagnosticDomain): number {
     const spec = getDomainSpec(domain);
     const st = this.states.get(domain)!;
     const initialSE = this.initialSE(spec);
@@ -207,14 +248,14 @@ export class DiagnosticBattery {
     return st.engine.estimateThreshold(st.history);
   }
 
-  startDomain(domain: TrainingDomain): void {
+  startDomain(domain: DiagnosticDomain): void {
     if (this.states.get(domain)!.completed) {
       throw new Error(`Domain ${domain} already completed`);
     }
     this.current = domain;
   }
 
-  currentDomain(): TrainingDomain | null {
+  currentDomain(): DiagnosticDomain | null {
     if (this.current) return this.current;
     return this.nextDomain();
   }
@@ -263,6 +304,14 @@ export class DiagnosticBattery {
         type: 'ab-choice',
         choice: correct ? (st.exercise.correctAnswer as 'A' | 'B') : other,
       };
+    } else if (spec.interactionMode === 'afc4') {
+      const correctIndex = Number(st.exercise.correctAnswer) - 1;
+      const optionCount = st.exercise.options?.length ?? 4;
+      const wrongIndex = (correctIndex + 1) % optionCount;
+      response = {
+        type: 'multiple-choice',
+        index: correct ? correctIndex : wrongIndex,
+      };
     } else {
       const correctInterval = Number(st.exercise.correctAnswer);
       const wrongInterval = ((correctInterval + 1) % 3) + 1; // a different interval
@@ -272,7 +321,7 @@ export class DiagnosticBattery {
   }
 
   private recordOutcome(
-    domain: TrainingDomain,
+    domain: DiagnosticDomain,
     correct: boolean,
     response: UserResponse,
     exercise: DiagnosticExercise,
@@ -322,7 +371,7 @@ export class DiagnosticBattery {
   // Status & results
   // ========================================================================
 
-  isDomainComplete(domain: TrainingDomain): boolean {
+  isDomainComplete(domain: DiagnosticDomain): boolean {
     return this.states.get(domain)!.completed;
   }
 
@@ -330,11 +379,11 @@ export class DiagnosticBattery {
     return DOMAIN_TESTS.every((s) => this.states.get(s.domain)!.completed);
   }
 
-  getEstimate(domain: TrainingDomain): ThresholdEstimate | null {
+  getEstimate(domain: DiagnosticDomain): ThresholdEstimate | null {
     return this.states.get(domain)!.estimate;
   }
 
-  getHistory(domain: TrainingDomain): Trial[] {
+  getHistory(domain: DiagnosticDomain): Trial[] {
     return [...this.states.get(domain)!.history];
   }
 

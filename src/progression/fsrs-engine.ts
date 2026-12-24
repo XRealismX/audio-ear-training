@@ -37,6 +37,7 @@ export interface FSRSItemState {
   lapses: number;
   lastGrade: ReviewGrade | null;
   lastReview: number; // timestamp ms
+  lastReviewSeq?: number; // monotonic review counter for deterministic LRU tie-breaking
   intervalDays: number;
   dueDate: number; // timestamp ms
 }
@@ -46,6 +47,8 @@ export interface FSRSConfig {
   minIntervalDays?: number; // floor for computed intervals
   relearnIntervalDays?: number; // interval after Again (default 10 min)
   minReviewsToAdvance?: number;
+  /** Ordered pool of candidate item IDs to introduce before repeating items. */
+  itemPool?: readonly string[];
   /** Map a Trial to a review grade. correct=true -> Good(3), false -> Again(1). */
   gradeFromTrial?: (trial: Trial) => ReviewGrade;
 }
@@ -56,6 +59,7 @@ interface FSRSState extends SerializedEngine {
   minIntervalDays: number;
   relearnIntervalDays: number;
   minReviewsToAdvance: number;
+  itemPool: string[];
   items: Record<string, FSRSItemState>;
   processedTrials: number;
   totalReviews: number;
@@ -98,7 +102,12 @@ export class FSRSEngine implements ProgressionEngine {
     this.moduleId = moduleId;
     this.gradeFromTrial = config.gradeFromTrial ?? ((t) => (t.correct ? 3 : 1));
     if (state && (state as SerializedEngine).engineType === 'fsrs') {
-      this.state = { ...(state as FSRSState), moduleId };
+      const existing = state as FSRSState;
+      this.state = {
+        ...existing,
+        moduleId,
+        itemPool: Array.isArray(existing.itemPool) ? [...existing.itemPool] : [],
+      };
       return;
     }
     this.state = {
@@ -108,6 +117,7 @@ export class FSRSEngine implements ProgressionEngine {
       minIntervalDays: config.minIntervalDays ?? DEFAULTS.minIntervalDays,
       relearnIntervalDays: config.relearnIntervalDays ?? DEFAULTS.relearnIntervalDays,
       minReviewsToAdvance: config.minReviewsToAdvance ?? DEFAULTS.minReviewsToAdvance,
+      itemPool: config.itemPool ? [...config.itemPool] : [],
       items: {},
       processedTrials: 0,
       totalReviews: 0,
@@ -123,7 +133,21 @@ export class FSRSEngine implements ProgressionEngine {
     this.update(history);
     const now = Date.now();
     const due = this.dueItems(now);
-    const item = due[0] ?? this.firstItem();
+    if (due.length > 0) {
+      const item = due[0];
+      return {
+        level: (item.difficulty - 1) / 9, // map difficulty 1-10 to 0-1
+        itemId: item.itemId,
+        intervalDays: item.intervalDays,
+      };
+    }
+
+    const unseenItemId = this.state.itemPool.find((id) => !this.state.items[id]);
+    if (unseenItemId) {
+      return { level: 0.5, itemId: unseenItemId };
+    }
+
+    const item = this.leastRecentlySeenItem();
     if (!item) {
       return { level: 0.5 };
     }
@@ -214,6 +238,7 @@ export class FSRSEngine implements ProgressionEngine {
     item.dueDate = now + item.intervalDays * DAY_MS;
     s.totalReviews++;
     if (grade > 1) s.totalCorrect++;
+    item.lastReviewSeq = s.totalReviews;
     return { ...item };
   }
 
@@ -256,10 +281,16 @@ export class FSRSEngine implements ProgressionEngine {
     return `item-${trial.seed}`;
   }
 
-  private firstItem(): FSRSItemState | undefined {
+  private leastRecentlySeenItem(): FSRSItemState | undefined {
     const items = Object.values(this.state.items);
     if (items.length === 0) return undefined;
-    return { ...items.sort((a, b) => a.dueDate - b.dueDate)[0] };
+    const sorted = items.sort(
+      (a, b) =>
+        a.lastReview - b.lastReview ||
+        (a.lastReviewSeq ?? 0) - (b.lastReviewSeq ?? 0) ||
+        a.dueDate - b.dueDate
+    );
+    return { ...sorted[0] };
   }
 
   private configFromState(): FSRSConfig {
@@ -269,6 +300,7 @@ export class FSRSEngine implements ProgressionEngine {
       minIntervalDays: s.minIntervalDays,
       relearnIntervalDays: s.relearnIntervalDays,
       minReviewsToAdvance: s.minReviewsToAdvance,
+      itemPool: [...s.itemPool],
       gradeFromTrial: this.gradeFromTrial,
     };
   }

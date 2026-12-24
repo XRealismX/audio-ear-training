@@ -5,74 +5,30 @@ import type {
   DifficultyParams,
   ExerciseInstance,
   ThresholdEstimate,
-  TimbreCategory,
   TrainingModule,
   Trial,
   UserResponse,
 } from '@/audio/types';
 import { FSRSEngine } from '@/progression/fsrs-engine';
 import { mulberry32 } from '@/progression/rng';
+import {
+  TIMBRE_CATEGORIES,
+  TIMBRE_CATEGORY_LABELS,
+  TIMBRE_SIMILARITY_LADDERS,
+  TIMBRE_SOURCES,
+  type TimbreSource,
+} from './sources';
 
-export const TIMBRE_CATEGORIES = [
-  'mic-placement',
-  'amp-sim',
-  'synth-patch',
-  'instrument',
-] as const satisfies readonly TimbreCategory[];
-
-interface TimbreSource {
-  itemId: string;
-  stemId: string;
-  label: string;
-  category: TimbreCategory;
-}
-
-const SOURCE_GROUPS: Record<TimbreCategory, readonly Omit<TimbreSource, 'itemId' | 'category'>[]> =
-  {
-    'mic-placement': [
-      { stemId: 'close-mic', label: 'Close / direct' },
-      { stemId: 'off-axis', label: 'Off-axis' },
-      { stemId: 'far-room', label: 'Room microphone' },
-      { stemId: 'ambient-rear', label: 'Ambient / rear' },
-    ],
-    'amp-sim': [
-      { stemId: 'clean-warm', label: 'Clean tube' },
-      { stemId: 'edge-crunch', label: 'Edge-of-breakup crunch' },
-      { stemId: 'bright-lead', label: 'High-gain lead' },
-      { stemId: 'fuzz-square', label: 'Fuzz' },
-    ],
-    'synth-patch': [
-      { stemId: 'warm-pad', label: 'Warm pad' },
-      { stemId: 'soft-pluck', label: 'Pluck' },
-      { stemId: 'bright-supersaw', label: 'Supersaw' },
-      { stemId: 'bass-square', label: 'Synth bass' },
-    ],
-    instrument: [
-      { stemId: 'instrument-piano', label: 'Piano' },
-      { stemId: 'instrument-guitar', label: 'Electric guitar' },
-      { stemId: 'instrument-bass', label: 'Bass' },
-      { stemId: 'instrument-drums', label: 'Drums' },
-    ],
-  };
-
-const SOURCES: TimbreSource[] = TIMBRE_CATEGORIES.flatMap((category) =>
-  SOURCE_GROUPS[category].map((source) => ({
-    ...source,
-    category,
-    itemId: `${category}:${source.stemId}`,
-  }))
-);
-
-const CATEGORY_LABELS: Record<TimbreCategory, string> = {
-  'mic-placement': 'microphone placement',
-  'amp-sim': 'amplifier model',
-  'synth-patch': 'synth patch',
-  instrument: 'instrument',
-};
+export { TIMBRE_CATEGORIES, TIMBRE_CATEGORY_LABELS, TIMBRE_SIMILARITY_LADDERS, TIMBRE_SOURCES };
+export type { TimbreSource };
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
-function shuffledOptions(sources: TimbreSource[], target: TimbreSource, rng: () => number) {
+function shuffledOptions(
+  sources: readonly TimbreSource[],
+  target: TimbreSource,
+  rng: () => number
+) {
   const options = sources.map((source) => source.label);
   let correctIndex = sources.findIndex((source) => source.itemId === target.itemId);
   for (let index = options.length - 1; index > 0; index--) {
@@ -90,9 +46,9 @@ export function generateTimbreExercise(
 ): ExerciseInstance {
   const level = clamp(typeof difficulty.level === 'number' ? difficulty.level : 0.5);
   const rng = mulberry32(seed);
-  const requested = SOURCES.find((source) => source.itemId === difficulty.itemId);
-  const target = requested ?? SOURCES[Math.floor(rng() * SOURCES.length)];
-  const categorySources = SOURCES.filter((source) => source.category === target.category);
+  const requested = TIMBRE_SOURCES.find((source) => source.itemId === difficulty.itemId);
+  const target = requested ?? TIMBRE_SOURCES[Math.floor(rng() * TIMBRE_SOURCES.length)];
+  const categorySources = TIMBRE_SOURCES.filter((source) => source.category === target.category);
   const answerRng = mulberry32(seed ^ 0xa5a5);
   const multipleChoice = shuffledOptions(categorySources, target, answerRng);
   const abMatch = answerRng() < 0.5;
@@ -128,12 +84,12 @@ export function generateTimbreExercise(
       correctIndex: multipleChoice.correctIndex,
       multipleChoice: {
         category: target.category,
-        parameter: CATEGORY_LABELS[target.category],
+        parameter: TIMBRE_CATEGORY_LABELS[target.category],
         options: multipleChoice.options,
       },
       sourceItemId: target.itemId,
       perceptualParams: {
-        description: `${CATEGORY_LABELS[target.category]}: ${target.label}`,
+        description: `${TIMBRE_CATEGORY_LABELS[target.category]}: ${target.label}`,
         category: target.category,
         itemId: target.itemId,
         label: target.label,
@@ -165,7 +121,8 @@ export const timbreModule: TrainingModule = {
   description: 'Microphone placement, amp models, synth patches, and instrument recognition',
   generateExercise: generateTimbreExercise,
   getInteractionModes: () => ['multiple', 'ab'],
-  createProgressionEngine: () => new FSRSEngine('timbre'),
+  createProgressionEngine: () =>
+    new FSRSEngine('timbre', { itemPool: TIMBRE_SOURCES.map((source) => source.itemId) }),
   validateResponse: validateTimbreResponse,
   estimateThreshold: (history: Trial[]): ThresholdEstimate =>
     new FSRSEngine('timbre').estimateThreshold(history),

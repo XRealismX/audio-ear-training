@@ -42,18 +42,31 @@ describe('diagnostic audio', () => {
     }
   });
 
-  it('renders coherent timbre matches and multitrack balance changes', () => {
+  it('renders coherent timbre-discrimination matches, single-buffer source-id, and multitrack balance changes', () => {
     const context = new AudioContext();
-    for (let seed = 1; seed <= 8; seed++) {
-      const exercise = getDomainSpec('timbre').generateExercise(0.5, seed);
-      const buffers = renderDiagnosticExercise(context, exercise);
-      const sameAudio = channels(buffers.A!).every((channel, index) =>
-        channel.every(
-          (sample, sampleIndex) => sample === buffers.B!.getChannelData(index)[sampleIndex]
-        )
-      );
-      expect(sameAudio).toBe(exercise.stimulus.match === 'same');
-      expect(exercise.correctAnswer).toBe(sameAudio ? 'A' : 'B');
+    for (const level of [0, 0.5, 1]) {
+      for (let seed = 1; seed <= 8; seed++) {
+        const exercise = getDomainSpec('timbre-discrimination').generateExercise(level, seed);
+        const buffers = renderDiagnosticExercise(context, exercise);
+        const sameAudio = channels(buffers.A!).every((channel, index) =>
+          channel.every(
+            (sample, sampleIndex) => sample === buffers.B!.getChannelData(index)[sampleIndex]
+          )
+        );
+        expect(sameAudio).toBe(exercise.stimulus.match === 'same');
+        expect(exercise.correctAnswer).toBe(sameAudio ? 'A' : 'B');
+      }
+    }
+
+    const sourceId = getDomainSpec('source-identification').generateExercise(0.5, 7);
+    const idBuffers = renderDiagnosticExercise(context, sourceId);
+    expect(Object.keys(idBuffers)).toEqual(['1']);
+    const idPreview = renderDiagnosticReference(context, 'source-identification', 7);
+    const idChannels = channels(idBuffers['1']!);
+    const idPreviewChannels = channels(idPreview);
+    expect(idChannels.some((channel) => channel.some((sample) => sample !== 0))).toBe(true);
+    for (let c = 0; c < idChannels.length; c++) {
+      expect(idChannels[c].every((s, i) => s === idPreviewChannels[c][i])).toBe(true);
     }
 
     const mix = getDomainSpec('mix').generateExercise(0.5, 42, {
@@ -112,7 +125,8 @@ describe('diagnostic audio', () => {
 
       const exercise = spec.generateExercise(0.15, DIAGNOSTIC_EXAMPLE_SEED);
       const buffers = renderDiagnosticExercise(context, exercise);
-      const expectedRef = buffers[getReferenceInterval(exercise)]!;
+      const refKey = getReferenceInterval(exercise) ?? '1';
+      const expectedRef = buffers[refKey]!;
       const expectedChannels = channels(expectedRef);
       expect(preview.length, `${spec.domain} matches reference length`).toBe(expectedRef.length);
       for (let c = 0; c < previewChannels.length; c++) {

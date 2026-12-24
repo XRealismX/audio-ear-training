@@ -20,6 +20,20 @@ async function verifyDomainAudio(page: Page, domain: string) {
   await page.evaluate(() => {
     (window as unknown as { __diagnosticBuffers: AudioBuffer[] }).__diagnosticBuffers = [];
   });
+  if (domain === 'Source Identification') {
+    const playSource = page.getByRole('button', { name: 'Play Source' });
+    await playSource.click();
+    await expect(playSource).toBeEnabled({ timeout: 5000 });
+    const count = await page.evaluate(
+      () => (window as unknown as { __diagnosticBuffers: AudioBuffer[] }).__diagnosticBuffers.length
+    );
+    expect(count).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(
+      false
+    );
+    return;
+  }
+
   const playButtons = page.getByRole('button', { name: /Play Interval/ });
   const intervalCount = await playButtons.count();
   for (let interval = 0; interval < intervalCount; interval++) {
@@ -53,7 +67,7 @@ async function verifyDomainAudio(page: Page, domain: string) {
     return { count: buffers.length, different };
   });
   expect(audio.count).toBeGreaterThanOrEqual(2);
-  if (domain !== 'Timbre & Source Identification') expect(audio.different).toBe(true);
+  if (domain !== 'Timbre Discrimination') expect(audio.different).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(
     false
   );
@@ -63,8 +77,13 @@ async function verifyAnswerAudio(page: Page, domain: string) {
   // Scope to the sr-only feedback announcement: the visualizer can render a
   // second role="status" element (reduced-motion notice).
   const announcement = (await page.locator('p.sr-only[role="status"]').textContent()) ?? '';
-  const correctLabel = announcement.match(/correct answer was ([AB123])/)?.[1];
+  const correctLabel = announcement.match(/correct answer was ([AB1234])/)?.[1];
   expect(correctLabel).toBeDefined();
+
+  if (domain === 'Source Identification') {
+    expect(['1', '2', '3', '4']).toContain(correctLabel);
+    return;
+  }
 
   const result = await page.evaluate(
     ({ domain, correctLabel }) => {
@@ -85,7 +104,7 @@ async function verifyAnswerAudio(page: Page, domain: string) {
           samples.every((sample, index) => sample === bChannels[channel][index])
         );
       };
-      if (domain === 'Timbre & Source Identification') {
+      if (domain === 'Timbre Discrimination') {
         const matches = identical(buffers[0], buffers[1]);
         return {
           correctDiffers: correctLabel === 'A' ? matches : !matches,
@@ -134,7 +153,7 @@ async function verifyAnswerAudio(page: Page, domain: string) {
   expect(result.directionValid).toBe(true);
 }
 
-test('onboarding → nine-domain diagnostic → results → persistent dashboard', async ({ page }) => {
+test('onboarding → ten-domain diagnostic → results → persistent dashboard', async ({ page }) => {
   test.setTimeout(180000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -175,11 +194,11 @@ test('onboarding → nine-domain diagnostic → results → persistent dashboard
   const resultsHeading = page.getByRole('heading', { name: 'Diagnostic Complete' });
   const testedDomains = new Set<string>();
 
-  for (let guard = 0; guard < 300; guard++) {
+  for (let guard = 0; guard < 400; guard++) {
     if (await resultsHeading.isVisible()) break;
     const choice = page
       .getByRole('radiogroup', {
-        name: /Which interval changed|Was the timbre the same or different/,
+        name: /Which interval changed|Was the timbre the same or different|Which source was played/,
       })
       .getByRole('radio')
       .first();
@@ -217,8 +236,10 @@ test('onboarding → nine-domain diagnostic → results → persistent dashboard
 
   await expect(resultsHeading).toBeVisible({ timeout: 10000 });
   await expect(resultsHeading).toBeFocused();
-  expect(testedDomains.size).toBe(9);
-  await expect(page.getByText(/95% CI \[/)).toHaveCount(9);
+  expect(testedDomains.size).toBe(10);
+  expect(testedDomains.has('Timbre Discrimination')).toBe(true);
+  expect(testedDomains.has('Source Identification')).toBe(true);
+  await expect(page.getByText(/95% CI \[/)).toHaveCount(10);
   await expect(page.getByRole('heading', { name: 'Recommended Training Path' })).toBeVisible();
   await expect(
     page.getByText(/EQ Trainer|Dynamics Trainer|Spatial Imaging|Level \/ Loudness/).first()

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
+  TIMBRE_CATEGORIES,
+  TIMBRE_SIMILARITY_LADDERS,
+  TIMBRE_SOURCES,
+} from '@/modules/timbre/sources';
+import {
   DOMAIN_TESTS,
   DOMAIN_SPEC,
   getDomainSpec,
@@ -8,7 +13,7 @@ import {
 } from './domain-tests';
 
 describe('domain test specifications', () => {
-  it('defines the original seven domains plus Timbre and Mix Balance', () => {
+  it('defines all ten diagnostic domains including split timbre and source ID', () => {
     const domains = DOMAIN_TESTS.map((s) => s.domain).sort();
     expect(domains).toEqual(
       [
@@ -17,10 +22,11 @@ describe('domain test specifications', () => {
         'level',
         'mix',
         'pitch',
+        'source-identification',
         'spatial',
         'spectral',
         'temporal',
-        'timbre',
+        'timbre-discrimination',
       ].sort()
     );
   });
@@ -33,14 +39,21 @@ describe('domain test specifications', () => {
     expect(getDomainSpec('spectral').engineType).toBe('staircase');
     expect(getDomainSpec('level').engineType).toBe('staircase');
     expect(getDomainSpec('pitch').engineType).toBe('staircase');
-    expect(getDomainSpec('timbre').engineType).toBe('fsrs');
+    expect(getDomainSpec('timbre-discrimination').engineType).toBe('quest');
+    expect(getDomainSpec('source-identification').engineType).toBe('fsrs');
     expect(getDomainSpec('mix').engineType).toBe('custom');
   });
 
-  it('uses 3AFC for spatial and 2AFC-style A/B elsewhere', () => {
+  it('uses 3AFC for spatial, 4AFC for source identification, and A/B elsewhere', () => {
     expect(getDomainSpec('spatial').interactionMode).toBe('afc3');
     expect(getDomainSpec('spatial').guessRate).toBeCloseTo(1 / 3, 10);
-    for (const spec of DOMAIN_TESTS.filter((s) => s.domain !== 'spatial')) {
+    expect(getDomainSpec('source-identification').interactionMode).toBe('afc4');
+    expect(getDomainSpec('source-identification').guessRate).toBe(0.25);
+    expect(getDomainSpec('timbre-discrimination').interactionMode).toBe('ab');
+    expect(getDomainSpec('timbre-discrimination').guessRate).toBe(0.5);
+    for (const spec of DOMAIN_TESTS.filter(
+      (s) => s.domain !== 'spatial' && s.domain !== 'source-identification'
+    )) {
       expect(spec.interactionMode).toBe('ab');
     }
     expect(getDomainSpec('frequency').guessRate).toBe(0.5);
@@ -73,17 +86,24 @@ describe('domain test specifications', () => {
       const ex = spec.generateExercise(0.5, 7);
       if (spec.interactionMode === 'ab') {
         expect(['A', 'B']).toContain(ex.correctAnswer);
-      } else {
+      } else if (spec.interactionMode === 'afc3') {
         expect(['1', '2', '3']).toContain(ex.correctAnswer);
+      } else {
+        expect(['1', '2', '3', '4']).toContain(ex.correctAnswer);
+        expect(ex.options).toHaveLength(4);
       }
     }
   });
 
-  it('maps higher level to a smaller physical JND (harder = subtler)', () => {
+  it('maps higher level to a smaller JND on threshold domains and higher accuracy on FSRS', () => {
     for (const spec of DOMAIN_TESTS) {
       const easy = spec.levelToPhysical(0.1);
       const hard = spec.levelToPhysical(0.9);
-      expect(hard.value).toBeLessThan(easy.value);
+      if (spec.engineType === 'fsrs') {
+        expect(hard.value).toBeGreaterThan(easy.value);
+      } else {
+        expect(hard.value).toBeLessThan(easy.value);
+      }
       expect(easy.unit).toBeTruthy();
       expect(easy.label).toBeTruthy();
     }
@@ -153,13 +173,70 @@ describe('domain test specifications', () => {
     expect(spec.checkResponse(ex, bad)).toBe(false);
   });
 
-  it('honors scheduled timbre items and both Pareto mix objectives', () => {
-    const timbre = getDomainSpec('timbre').generateExercise(0.5, 9, {
-      itemId: 'instrument:instrument-piano',
-    });
-    expect(timbre.stimulus.itemId).toBe('instrument:instrument-piano');
-    expect(timbre.stimulus.category).toBe('instrument');
-    expect(['same', 'different']).toContain(timbre.stimulus.match);
+  it('timbre-discrimination picks within-category ladder pairs across all 4 categories and rungs 1-6', () => {
+    const spec = getDomainSpec('timbre-discrimination');
+    const seenCategories = new Set<string>();
+    const seenRungs = new Set<number>();
+
+    for (let rung = 1; rung <= 6; rung++) {
+      const level = (6 - rung) / 5;
+      for (let seed = 1; seed <= 40; seed++) {
+        const ex = spec.generateExercise(level, seed);
+        const category = ex.stimulus.category as (typeof TIMBRE_CATEGORIES)[number];
+        const actualRung = Number(ex.stimulus.rung);
+        expect(actualRung).toBe(rung);
+        seenCategories.add(category);
+        seenRungs.add(actualRung);
+
+        const [stemA, stemB] = TIMBRE_SIMILARITY_LADDERS[category][rung - 1];
+        expect([stemA, stemB]).toContain(ex.stimulus.sourceStemId);
+        expect([stemA, stemB]).toContain(ex.stimulus.testStemId);
+        if (ex.stimulus.match === 'same') {
+          expect(ex.stimulus.testStemId).toBe(ex.stimulus.sourceStemId);
+          expect(ex.correctAnswer).toBe('A');
+        } else {
+          expect(ex.stimulus.testStemId).not.toBe(ex.stimulus.sourceStemId);
+          expect(ex.correctAnswer).toBe('B');
+        }
+        const good = { type: 'ab-choice' as const, choice: ex.correctAnswer as 'A' | 'B' };
+        const bad = {
+          type: 'ab-choice' as const,
+          choice: ex.correctAnswer === 'A' ? ('B' as const) : ('A' as const),
+        };
+        expect(spec.checkResponse(ex, good)).toBe(true);
+        expect(spec.checkResponse(ex, bad)).toBe(false);
+      }
+    }
+
+    expect(seenCategories).toEqual(new Set(TIMBRE_CATEGORIES));
+    expect(seenRungs).toEqual(new Set([1, 2, 3, 4, 5, 6]));
+    // Higher level maps to a subtler (lower-numbered) rung.
+    expect(spec.levelToPhysical(1).value).toBe(1);
+    expect(spec.levelToPhysical(0).value).toBe(6);
+  });
+
+  it('source-identification covers all 16 stems, honors scheduled itemId, and validates 4AFC choices', () => {
+    const spec = getDomainSpec('source-identification');
+    expect(spec.itemPool).toHaveLength(16);
+    expect(new Set(spec.itemPool).size).toBe(16);
+
+    for (const source of TIMBRE_SOURCES) {
+      const ex = spec.generateExercise(0.5, 9, { itemId: source.itemId });
+      expect(ex.stimulus.itemId).toBe(source.itemId);
+      expect(ex.stimulus.category).toBe(source.category);
+      expect(ex.options).toHaveLength(4);
+      expect(new Set(ex.options).size).toBe(4);
+      expect(ex.options).toContain(source.label);
+
+      const correctIndex = Number(ex.correctAnswer) - 1;
+      expect(ex.options![correctIndex]).toBe(source.label);
+      expect(spec.checkResponse(ex, { type: 'multiple-choice', index: correctIndex })).toBe(true);
+      expect(
+        spec.checkResponse(ex, { type: 'multiple-choice', index: (correctIndex + 1) % 4 })
+      ).toBe(false);
+      expect(spec.checkResponse(ex, { type: 'multiple-choice', index: -1 })).toBe(false);
+      expect(spec.checkResponse(ex, { type: 'multiple-choice', index: 4 })).toBe(false);
+    }
 
     const mix = getDomainSpec('mix').generateExercise(0.5, 9, {
       balanceLevel: 0.2,
@@ -194,7 +271,7 @@ describe('domain test specifications', () => {
     }
   });
 
-  it('identifies the reference interval for A/B, timbre, and 3AFC domains', () => {
+  it('identifies the reference interval for A/B, timbre-discrimination, source-identification, and 3AFC domains', () => {
     const abSpec = getDomainSpec('frequency');
     for (let seed = 1; seed <= 10; seed++) {
       const ex = abSpec.generateExercise(0.5, seed);
@@ -203,10 +280,16 @@ describe('domain test specifications', () => {
       expect(ref).not.toBe(ex.correctAnswer);
     }
 
-    const timbreSpec = getDomainSpec('timbre');
+    const discSpec = getDomainSpec('timbre-discrimination');
     for (let seed = 1; seed <= 10; seed++) {
-      const ex = timbreSpec.generateExercise(0.5, seed);
+      const ex = discSpec.generateExercise(0.5, seed);
       expect(getReferenceInterval(ex)).toBe('A');
+    }
+
+    const idSpec = getDomainSpec('source-identification');
+    for (let seed = 1; seed <= 10; seed++) {
+      const ex = idSpec.generateExercise(0.5, seed);
+      expect(getReferenceInterval(ex)).toBeNull();
     }
 
     const spatialSpec = getDomainSpec('spatial');

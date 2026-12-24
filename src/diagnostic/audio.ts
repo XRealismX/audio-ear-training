@@ -1,8 +1,8 @@
 import type {
   AudioBufferSpec,
   BiquadFilterType,
+  DiagnosticDomain,
   TimbreCategory,
-  TrainingDomain,
 } from '@/audio/types';
 import { renderAudioBuffer, renderExercisePair } from '@/audio/render/exercise-renderer';
 import { mulberry32 } from '@/progression/rng';
@@ -203,19 +203,33 @@ function diagnosticAudioSpecs(exercise: DiagnosticExercise): {
           ],
         },
       };
-    case 'timbre': {
+    case 'timbre-discrimination': {
       const stem = (stemId: string): AudioBufferSpec['generator'] => ({
         type: 'stem',
         stemId,
         category: String(exercise.stimulus.category) as TimbreCategory,
         duration: 1.5,
         seed: exercise.seed,
-        variation: Number(exercise.stimulus.variation),
+        variation: Number(exercise.stimulus.variation ?? 0),
       });
       return {
         reference: { generator: stem(String(exercise.stimulus.sourceStemId)), processingChain: [] },
         test: { generator: stem(String(exercise.stimulus.testStemId)), processingChain: [] },
       };
+    }
+    case 'source-identification': {
+      const stemSpec: AudioBufferSpec = {
+        generator: {
+          type: 'stem',
+          stemId: String(exercise.stimulus.sourceStemId),
+          category: String(exercise.stimulus.category) as TimbreCategory,
+          duration: 1.5,
+          seed: exercise.seed,
+          variation: Number(exercise.stimulus.variation ?? 0),
+        },
+        processingChain: [],
+      };
+      return { reference: stemSpec, test: stemSpec };
     }
     case 'mix': {
       const catalog = [
@@ -287,7 +301,7 @@ function diagnosticAudioSpecs(exercise: DiagnosticExercise): {
 /** Render only the unchanged reference buffer for a domain intro preview. */
 export function renderDiagnosticReference(
   context: AudioContext,
-  domain: TrainingDomain,
+  domain: DiagnosticDomain,
   seed = DIAGNOSTIC_EXAMPLE_SEED
 ): AudioBuffer {
   const exercise = getDomainSpec(domain).generateExercise(0.15, seed);
@@ -295,14 +309,18 @@ export function renderDiagnosticReference(
   return renderAudioBuffer(context, reference).buffer;
 }
 
-/** Render reference/test audio and place it in the exercise's hidden answer intervals. */
+/** Render reference/test audio and place it according to the domain's reference mode. */
 export function renderDiagnosticExercise(
   context: AudioContext,
   exercise: DiagnosticExercise
 ): Partial<Record<DiagnosticInterval, AudioBuffer>> {
   const { reference, test } = diagnosticAudioSpecs(exercise);
+  const spec = getDomainSpec(exercise.domain);
+  if (spec.referenceMode === 'none') {
+    return { '1': renderAudioBuffer(context, reference).buffer };
+  }
   const rendered = renderExercisePair(context, reference, test);
-  if (exercise.domain === 'timbre') {
+  if (spec.referenceMode === 'fixed-a') {
     return { A: rendered.reference.buffer, B: rendered.test.buffer };
   }
   const labels = diagnosticIntervals(exercise.interactionMode);

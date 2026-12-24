@@ -136,4 +136,69 @@ describe('FSRSEngine — ProgressionEngine conformance', () => {
     expect(est.method).toBe('fsrs');
     expect(engine.nextDifficulty([]).level).toBe(0.5);
   });
+
+  it('walks unseen itemPool items before repeating when none are due', () => {
+    const pool = ['s1', 's2', 's3', 's4'];
+    const engine = createFSRSEngine('source-identification', { itemPool: pool });
+    const history: Trial[] = [];
+    const seen: string[] = [];
+
+    for (let i = 0; i < pool.length; i++) {
+      const next = engine.nextDifficulty(history);
+      expect(next.itemId).toBe(pool[i]);
+      seen.push(String(next.itemId));
+      history.push({
+        ...makeTrial('source-identification', 0.5, true, 1700000000000),
+        difficulty: { level: 0.5, itemId: next.itemId },
+      });
+    }
+    expect(seen).toEqual(pool);
+  });
+
+  it('prioritizes due items ahead of unseen items once overdue', () => {
+    const pool = ['s1', 's2', 's3'];
+    const engine = createFSRSEngine('source-identification', { itemPool: pool });
+    const past = Date.now() - 30 * DAY_MS;
+    engine.review('s1', 3, past);
+    expect(engine.dueItems(Date.now()).length).toBe(1);
+    const next = engine.nextDifficulty([]);
+    expect(next.itemId).toBe('s1');
+  });
+
+  it('falls back to least-recently-seen item when pool is exhausted even with identical timestamps', () => {
+    const pool = ['s1', 's2', 's3'];
+    const engine = createFSRSEngine('source-identification', { itemPool: pool });
+    const frozenNow = Date.now() + 60_000;
+    engine.review('s1', 3, frozenNow);
+    engine.review('s2', 3, frozenNow);
+    engine.review('s3', 3, frozenNow);
+
+    // No items are due and all pool items have been seen; pick s1 (oldest review seq).
+    expect(engine.nextDifficulty([]).itemId).toBe('s1');
+
+    // Reviewing s1 moves it to most recent, so s2 becomes least recently seen.
+    engine.review('s1', 3, frozenNow);
+    expect(engine.nextDifficulty([]).itemId).toBe('s2');
+  });
+
+  it('preserves itemPool and lastReviewSeq across serialize/deserialize', () => {
+    const pool = ['s1', 's2', 's3'];
+    const engine = createFSRSEngine('source-identification', { itemPool: pool });
+    const frozenNow = Date.now() + 60_000;
+    engine.review('s1', 3, frozenNow);
+    engine.review('s2', 3, frozenNow);
+
+    const restored = deserializeEngine(
+      JSON.parse(JSON.stringify(engine.serialize())) as EngineState
+    ) as FSRSEngine;
+
+    // Unseen item s3 should still come next after restore.
+    expect(restored.nextDifficulty([]).itemId).toBe('s3');
+    expect(restored.getItem('s1')?.lastReviewSeq).toBe(1);
+    expect(restored.getItem('s2')?.lastReviewSeq).toBe(2);
+
+    restored.review('s3', 3, frozenNow);
+    // Pool exhausted: LRU should pick s1 (seq 1).
+    expect(restored.nextDifficulty([]).itemId).toBe('s1');
+  });
 });

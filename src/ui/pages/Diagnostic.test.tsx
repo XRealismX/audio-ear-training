@@ -9,7 +9,7 @@ import { UserProvider } from '../app/providers/UserProvider';
 import { audioContextManager } from '@/audio/graph/audio-context';
 import type { CalibrationProfile, Trial, UserProfile } from '@/audio/types';
 import { repositories } from '@/storage/db';
-import { getDomainSpec, getReferenceInterval } from '@/diagnostic';
+import { DiagnosticBattery, getDomainSpec, getReferenceInterval } from '@/diagnostic';
 
 const calibrationProfile: CalibrationProfile = {
   id: 'profile-1',
@@ -123,14 +123,15 @@ describe('Diagnostic assessment', () => {
     await click(user, await screen.findByRole('button', { name: 'Skip — start scored trials' }));
   }
 
-  it('shows pending and current status for the nine-domain battery', async () => {
+  it('shows pending and current status for the ten-domain battery', async () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
-    expect(await screen.findAllByText('Pending')).toHaveLength(8);
+    expect(await screen.findAllByText('Pending')).toHaveLength(9);
     expect(screen.getByText('Current')).toBeVisible();
-    expect(screen.getByRole('list', { name: 'Diagnostic domains' }).children).toHaveLength(9);
-    expect(screen.getByText('Timbre & Source Identification')).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Diagnostic domains' }).children).toHaveLength(10);
+    expect(screen.getByText('Timbre Discrimination')).toBeVisible();
+    expect(screen.getByText('Source Identification')).toBeVisible();
     expect(screen.getByText('Mix Balance & Masking')).toBeVisible();
     await click(user, screen.getByRole('button', { name: 'Start Assessment' }));
     expect(screen.getByText('0/30 trials')).toBeVisible();
@@ -156,7 +157,7 @@ describe('Diagnostic assessment', () => {
     expect(screen.getByRole('heading', { name: 'Level / Loudness' })).toBeVisible();
     expect(screen.getByRole('progressbar', { name: 'Diagnostic progress' })).toHaveAttribute(
       'aria-valuenow',
-      '11'
+      '10'
     );
     expect(screen.getByRole('status')).toHaveTextContent(/Correct!|Incorrect/);
     expect(screen.getByRole('status')).toHaveTextContent(/Frequency Discrimination complete/i);
@@ -165,7 +166,7 @@ describe('Diagnostic assessment', () => {
       screen.getByRole('heading', { name: 'Before you start: how this test works' })
     ).toHaveFocus();
     expect(screen.getAllByText('Complete')).toHaveLength(1);
-    expect(screen.getAllByText('Pending')).toHaveLength(7);
+    expect(screen.getAllByText('Pending')).toHaveLength(8);
 
     await click(user, screen.getByRole('button', { name: 'Skip — start scored trials' }));
     expect(screen.getByRole('button', { name: 'Play Interval A' })).toBeVisible();
@@ -195,7 +196,7 @@ describe('Diagnostic assessment', () => {
 
     const progress = await screen.findByRole('progressbar', { name: 'Diagnostic progress' });
     expect(progress).toHaveAttribute('aria-valuenow', '0');
-    expect(progress).toHaveAttribute('aria-valuetext', '0 of 9 domains complete');
+    expect(progress).toHaveAttribute('aria-valuetext', '0 of 10 domains complete');
     await startScoredTrials(user);
 
     await focus(screen.getByRole('button', { name: 'Play Interval A' }));
@@ -450,5 +451,79 @@ describe('Diagnostic assessment', () => {
     await click(user, screen.getByRole('radio', { name: `Interval ${refLabel}` }));
     expect(within(refCard).getByText('Reference')).toBeVisible();
     expect(within(changedCard).queryByText('Reference')).not.toBeInTheDocument();
+  });
+
+  it('renders fixed-A timbre-discrimination UI with no Play Reference button and R mapped to A', async () => {
+    vi.spyOn(DiagnosticBattery.prototype, 'nextDomain').mockReturnValue('timbre-discrimination');
+    const user = userEvent.setup();
+    await renderDiagnostic();
+
+    await startScoredTrials(user);
+
+    expect(
+      screen.getByRole('radiogroup', { name: 'Was the timbre the same or different?' })
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Play Reference' })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'A — Same timbre' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'B — Different timbre' })).toBeVisible();
+
+    const cardA = screen.getByRole('group', { name: 'Interval A' });
+    const cardB = screen.getByRole('group', { name: 'Interval B' });
+    expect(within(cardA).getByText('Reference')).toBeVisible();
+    expect(within(cardB).queryByText('Reference')).not.toBeInTheDocument();
+
+    await keyboard(user, 'r');
+    expect(screen.getByRole('button', { name: 'Playing Interval A' })).toBeVisible();
+  });
+
+  it('renders 4AFC source-identification UI, plays source with R, and records multiple-choice trials', async () => {
+    vi.spyOn(DiagnosticBattery.prototype, 'nextDomain').mockReturnValue('source-identification');
+    const user = userEvent.setup();
+    await renderDiagnostic();
+
+    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    expect(screen.getByRole('region', { name: 'Example source preview' })).toBeVisible();
+    await click(user, screen.getByRole('button', { name: 'Skip — start scored trials' }));
+
+    expect(screen.getByRole('radiogroup', { name: 'Which source was played?' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Play Source' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Play Reference' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
+
+    await keyboard(user, 'r');
+    expect(screen.getByRole('button', { name: 'Playing Source' })).toBeVisible();
+
+    await keyboard(user, '2');
+    expect(screen.getByRole('status')).toHaveTextContent(/Correct!|Incorrect/);
+    expect(trials).toHaveLength(1);
+    expect(trials[0].moduleId).toBe('source-identification');
+    expect(trials[0].response).toEqual({ type: 'multiple-choice', index: 1 });
+  });
+
+  it('renders legacy stored thresholds.timbre results without throwing', async () => {
+    storedUser = {
+      ...createUser(),
+      diagnosticResult: {
+        userId: 'user-1',
+        completedAt: 1700000000000,
+        calibrationProfileId: calibrationProfile.id,
+        thresholds: {
+          timbre: {
+            value: 0.65,
+            standardError: 0.1,
+            trials: 12,
+            confidence: 0.7,
+            method: 'fsrs',
+          },
+        },
+        recommendedModules: [],
+        estimatedSessionTime: 10,
+      },
+    };
+    await renderDiagnostic();
+
+    expect(await screen.findByRole('heading', { name: 'Diagnostic Complete' })).toBeVisible();
+    expect(screen.getByText('Timbre & Source Identification (legacy)')).toBeVisible();
+    expect(screen.getByText(/retake diagnostic to update/i)).toBeVisible();
   });
 });
