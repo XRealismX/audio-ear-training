@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback, useEffect } from 'react';
+import { useRef, useState, useCallback, useEffect, useLayoutEffect } from 'react';
 import { useAudioContext } from '../app/providers/AudioProvider';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -400,7 +400,7 @@ export function Diagnostic() {
     playTrialReference,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (phase === 'complete' && result) {
       resultsHeadingRef.current?.focus();
     } else if (phase === 'domainDone') {
