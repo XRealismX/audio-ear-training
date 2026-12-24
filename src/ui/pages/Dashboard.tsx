@@ -218,36 +218,38 @@ export function Dashboard() {
                 <p className="mt-2 min-h-10 text-sm leading-5 text-slate-500">
                   {module.description}
                 </p>
-                <div className="mt-5 space-y-3 border-t border-slate-800 pt-4">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-slate-400">Accuracy</span>
-                    <span className="font-mono font-semibold">{moduleAccuracy}%</span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label={`${module.name} accuracy`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={moduleAccuracy}
-                    className="h-1.5 overflow-hidden rounded-full bg-slate-800"
-                  >
+                <div className="mt-auto pt-5">
+                  <div className="space-y-3 border-t border-slate-800 pt-4">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-slate-400">Accuracy</span>
+                      <span className="font-mono font-semibold">{moduleAccuracy}%</span>
+                    </div>
                     <div
-                      className={clsx('h-full rounded-full', colors.bar)}
-                      style={{ width: `${moduleAccuracy}%` }}
-                    />
+                      role="progressbar"
+                      aria-label={`${module.name} accuracy`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={moduleAccuracy}
+                      className="h-1.5 overflow-hidden rounded-full bg-slate-800"
+                    >
+                      <div
+                        className={clsx('h-full rounded-full', colors.bar)}
+                        style={{ width: `${moduleAccuracy}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-xs text-slate-500">
+                      <span>{progress?.totalTrials ?? 0} trials</span>
+                      <span>{progress?.streakDays ?? 0} day streak</span>
+                    </div>
                   </div>
-                  <div className="flex justify-between text-xs text-slate-500">
-                    <span>{progress?.totalTrials ?? 0} trials</span>
-                    <span>{progress?.streakDays ?? 0} day streak</span>
-                  </div>
+                  <Link
+                    to={`/module/${module.id}`}
+                    aria-label={`${(progress?.totalTrials ?? 0) > 0 ? 'Continue' : 'Start'} ${module.name}`}
+                    className="btn-secondary mt-5 w-full justify-center pt-2.5 pb-2.5 text-sm group-hover:border-sky-400/30 group-hover:text-sky-200"
+                  >
+                    {(progress?.totalTrials ?? 0) > 0 ? 'Continue' : 'Start'}
+                  </Link>
                 </div>
-                <Link
-                  to={`/module/${module.id}`}
-                  aria-label={`${(progress?.totalTrials ?? 0) > 0 ? 'Continue' : 'Start'} ${module.name}`}
-                  className="btn-secondary mt-auto w-full justify-center pt-2.5 pb-2.5 text-sm group-hover:border-sky-400/30 group-hover:text-sky-200"
-                >
-                  {(progress?.totalTrials ?? 0) > 0 ? 'Continue' : 'Start'}
-                </Link>
               </article>
             );
           })}

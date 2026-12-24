@@ -175,3 +175,53 @@ test('dashboard recommendation leads through a complete persisted training sessi
   });
   expect(persistedSessions).toBe(1);
 });
+
+test('dashboard maintains comfortable spacing between stats and module Start buttons', async ({
+  page,
+}) => {
+  await seedUser(page);
+  await page.goto('/');
+  await injectDiagnostic(page);
+
+  const viewports = [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: 'mobile', width: 375, height: 812 },
+  ] as const;
+
+  for (const viewport of viewports) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+
+    const overview = page.locator('section[aria-label="Training overview"]');
+    const recommended = page.locator('section[aria-label="Recommended module"]');
+    const overviewBox = await overview.boundingBox();
+    const recommendedBox = await recommended.boundingBox();
+    expect(overviewBox, `${viewport.name} overview box`).not.toBeNull();
+    expect(recommendedBox, `${viewport.name} recommended box`).not.toBeNull();
+    expect(
+      recommendedBox!.y - (overviewBox!.y + overviewBox!.height),
+      `${viewport.name} gap between Training overview and Recommended module`
+    ).toBeGreaterThanOrEqual(24);
+
+    const modulesRegion = page.getByRole('region', { name: 'Training modules' });
+    const cards = modulesRegion.getByRole('article');
+    const cardCount = await cards.count();
+    expect(cardCount).toBe(10);
+
+    for (let i = 0; i < cardCount; i++) {
+      const card = cards.nth(i);
+      const statsRow = card.locator('div', { hasText: /^\d+ trials\d+ day streak$/ }).last();
+      const cta = card.getByRole('link', { name: /^(Start|Continue) / });
+
+      const statsBox = await statsRow.boundingBox();
+      const ctaBox = await cta.boundingBox();
+      expect(statsBox, `${viewport.name} card ${i} stats row box`).not.toBeNull();
+      expect(ctaBox, `${viewport.name} card ${i} CTA box`).not.toBeNull();
+
+      const gap = ctaBox!.y - (statsBox!.y + statsBox!.height);
+      expect(
+        gap,
+        `${viewport.name} card ${i} gap between trials/streak row and Start/Continue button`
+      ).toBeGreaterThanOrEqual(16);
+    }
+  }
+});
