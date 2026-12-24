@@ -145,4 +145,32 @@ describe('Dashboard', () => {
     }
     expect(screen.queryByRole('heading', { name: 'Coming soon' })).not.toBeInTheDocument();
   });
+
+  it('keeps fixed spacing between module card stats and the Start/Continue CTA', async () => {
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <UserProvider>
+          <Dashboard />
+        </UserProvider>
+      </MemoryRouter>
+    );
+
+    const modulesSection = await screen.findByRole('region', { name: 'Training modules' });
+    const cards = within(modulesSection).getAllByRole('article');
+    expect(cards.length).toBe(10);
+
+    for (const card of cards) {
+      const cta = within(card).getByRole('link', { name: /^(Start|Continue) / });
+      const statsRow = within(card).getByText(/\d+ trials/).parentElement;
+      expect(statsRow).not.toBeNull();
+
+      expect(cta).toHaveClass('mt-5');
+      expect(cta).not.toHaveClass('mt-auto');
+
+      const footer = cta.parentElement;
+      expect(footer).not.toBeNull();
+      expect(footer).toHaveClass('mt-auto', 'pt-5');
+      expect(footer).toContainElement(statsRow);
+    }
+  });
 });
