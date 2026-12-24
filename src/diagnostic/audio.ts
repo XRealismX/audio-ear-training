@@ -1,11 +1,20 @@
-import type { AudioBufferSpec, BiquadFilterType, TimbreCategory } from '@/audio/types';
-import { renderExercisePair } from '@/audio/render/exercise-renderer';
+import type {
+  AudioBufferSpec,
+  BiquadFilterType,
+  TimbreCategory,
+  TrainingDomain,
+} from '@/audio/types';
+import { renderAudioBuffer, renderExercisePair } from '@/audio/render/exercise-renderer';
 import { mulberry32 } from '@/progression/rng';
 import {
   diagnosticIntervals,
+  getDomainSpec,
   type DiagnosticExercise,
   type DiagnosticInterval,
 } from './domain-tests';
+
+/** Stable seed used for each domain's unscored example trial and intro reference preview. */
+export const DIAGNOSTIC_EXAMPLE_SEED = 9137;
 
 const NOISE_COLORS = ['pink', 'pink', 'white', 'brown'] as const;
 
@@ -273,6 +282,17 @@ function diagnosticAudioSpecs(exercise: DiagnosticExercise): {
     default:
       throw new Error('Unsupported diagnostic audio domain');
   }
+}
+
+/** Render only the unchanged reference buffer for a domain intro preview. */
+export function renderDiagnosticReference(
+  context: AudioContext,
+  domain: TrainingDomain,
+  seed = DIAGNOSTIC_EXAMPLE_SEED
+): AudioBuffer {
+  const exercise = getDomainSpec(domain).generateExercise(0.15, seed);
+  const { reference } = diagnosticAudioSpecs(exercise);
+  return renderAudioBuffer(context, reference).buffer;
 }
 
 /** Render reference/test audio and place it in the exercise's hidden answer intervals. */

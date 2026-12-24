@@ -87,7 +87,23 @@ export interface DomainTestSpec {
     listenFor: string;
     /** How to respond in this domain's interaction mode. */
     howToAnswer: string;
+    /** Plain-terms description of the unchanged reference sound (non-spoiler). */
+    referenceSound: string;
   };
+}
+
+/**
+ * Identify which rendered interval holds the unchanged reference sound.
+ * Timbre always places the reference in Interval A; other A/B domains place
+ * the changed interval at `correctAnswer`; 3AFC domains have two reference
+ * intervals and this returns the first one.
+ */
+export function getReferenceInterval(exercise: DiagnosticExercise): DiagnosticInterval {
+  if (exercise.domain === 'timbre') return 'A';
+  if (exercise.interactionMode === 'ab') {
+    return exercise.correctAnswer === 'A' ? 'B' : 'A';
+  }
+  return exercise.correctAnswer === '1' ? '2' : '1';
 }
 
 // ============================================================================
@@ -215,6 +231,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       listenFor:
         'Tone color rather than loudness: the boosted version sounds slightly honky, thinner or brighter in one region of the spectrum.',
       howToAnswer: 'Pick the interval (A or B) that contains the EQ boost.',
+      referenceSound: 'Unprocessed noise with neutral EQ — no boost or cut applied.',
     },
     engineType: 'quest',
     guessRate: 0.5, // 2AFC
@@ -262,6 +279,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       listenFor:
         'Loudness alone, not tone: ignore the character of the sound and judge only which version is louder or quieter.',
       howToAnswer: 'Pick the interval (A or B) whose level has been changed.',
+      referenceSound: 'Baseline loudness level (-20 LUFS) before any gain change.',
     },
     engineType: 'staircase',
     guessRate: 0, // detection (same/different)
@@ -300,6 +318,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       listenFor:
         'Steadiness: the detuned tone can sound slightly unstable or restless next to the in-tune one.',
       howToAnswer: 'Pick the interval (A or B) whose tone is out of tune.',
+      referenceSound: 'In-tune reference sine tone at the trial’s target pitch.',
     },
     engineType: 'staircase',
     guessRate: 0,
@@ -343,6 +362,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       listenFor:
         'How the loud parts behave: compression pulls peaks down, evens out the volume and can add a slight pumping movement.',
       howToAnswer: 'Pick the interval (A or B) that is compressed.',
+      referenceSound: 'Uncompressed signal with full natural transient peaks.',
     },
     engineType: 'staircase',
     guessRate: 0,
@@ -391,6 +411,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       listenFor:
         'Position in the stereo field: judge whether the source sits dead center or leans to one side.',
       howToAnswer: 'Choose the interval (1, 2 or 3) whose source is not centered.',
+      referenceSound: 'Center-panned mono source sitting dead center between left and right.',
     },
     engineType: 'afc',
     guessRate: 1 / 3, // 3AFC
@@ -432,6 +453,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       listenFor:
         'Overall balance: does one version lean brighter or darker across the entire sound, rather than changing in one narrow region?',
       howToAnswer: 'Pick the interval (A or B) with the shelving EQ applied.',
+      referenceSound: 'Unprocessed full-range noise with neutral broadband balance.',
     },
     engineType: 'staircase',
     guessRate: 0,
@@ -475,6 +497,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       listenFor:
         'Coloration rather than echo: very short delays make the sound thinner, hollow or smeared instead of producing a distinct repeat.',
       howToAnswer: 'Pick the interval (A or B) that contains the delayed copy.',
+      referenceSound: 'Dry signal with no delayed copy or comb filtering.',
     },
     engineType: 'quest',
     guessRate: 0.5, // 2AFC
@@ -514,6 +537,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       listenFor:
         'The character of the sound itself: brightness, distance and texture, rather than the notes being played.',
       howToAnswer: 'Answer A if the source is the same, B if it is different.',
+      referenceSound: 'Original source recording — Interval A always plays this reference.',
     },
     engineType: 'fsrs',
     guessRate: 0.5,
@@ -579,6 +603,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
       listenFor:
         'Whether any one instrument sits wrong: too loud, too quiet, or buried under a neighboring part.',
       howToAnswer: 'Pick the interval (A or B) whose mix balance has been changed.',
+      referenceSound: 'Balanced multitrack mix with every instrument sitting at even level.',
     },
     engineType: 'custom',
     guessRate: 0.5,

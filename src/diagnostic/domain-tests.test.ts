@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { DOMAIN_TESTS, DOMAIN_SPEC, getDomainSpec, type DiagnosticExercise } from './domain-tests';
+import {
+  DOMAIN_TESTS,
+  DOMAIN_SPEC,
+  getDomainSpec,
+  getReferenceInterval,
+  type DiagnosticExercise,
+} from './domain-tests';
 
 describe('domain test specifications', () => {
   it('defines the original seven domains plus Timbre and Mix Balance', () => {
@@ -176,9 +182,39 @@ describe('domain test specifications', () => {
   it('gives every domain a complete plain-terms intro (issue #21)', () => {
     for (const spec of DOMAIN_TESTS) {
       expect(spec.intro, `intro missing on ${spec.domain}`).toBeTruthy();
-      for (const key of ['whatYouHear', 'whatChanges', 'listenFor', 'howToAnswer'] as const) {
+      for (const key of [
+        'whatYouHear',
+        'whatChanges',
+        'listenFor',
+        'howToAnswer',
+        'referenceSound',
+      ] as const) {
         expect(spec.intro[key].length, `${spec.domain}.${key} is empty`).toBeGreaterThan(10);
       }
+    }
+  });
+
+  it('identifies the reference interval for A/B, timbre, and 3AFC domains', () => {
+    const abSpec = getDomainSpec('frequency');
+    for (let seed = 1; seed <= 10; seed++) {
+      const ex = abSpec.generateExercise(0.5, seed);
+      const ref = getReferenceInterval(ex);
+      expect(['A', 'B']).toContain(ref);
+      expect(ref).not.toBe(ex.correctAnswer);
+    }
+
+    const timbreSpec = getDomainSpec('timbre');
+    for (let seed = 1; seed <= 10; seed++) {
+      const ex = timbreSpec.generateExercise(0.5, seed);
+      expect(getReferenceInterval(ex)).toBe('A');
+    }
+
+    const spatialSpec = getDomainSpec('spatial');
+    for (let seed = 1; seed <= 10; seed++) {
+      const ex = spatialSpec.generateExercise(0.5, seed);
+      const ref = getReferenceInterval(ex);
+      expect(['1', '2', '3']).toContain(ref);
+      expect(ref).not.toBe(ex.correctAnswer);
     }
   });
 });

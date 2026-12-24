@@ -9,7 +9,7 @@ import { UserProvider } from '../app/providers/UserProvider';
 import { audioContextManager } from '@/audio/graph/audio-context';
 import type { CalibrationProfile, Trial, UserProfile } from '@/audio/types';
 import { repositories } from '@/storage/db';
-import { getDomainSpec } from '@/diagnostic';
+import { getDomainSpec, getReferenceInterval } from '@/diagnostic';
 
 const calibrationProfile: CalibrationProfile = {
   id: 'profile-1',
@@ -363,5 +363,92 @@ describe('Diagnostic assessment', () => {
       screen.queryByRole('heading', { name: 'Before you start: how this test works' })
     ).not.toBeInTheDocument();
     expect(trials).toHaveLength(0);
+  });
+
+  it('plays a cached reference preview on the domain intro and stops it when starting trials', async () => {
+    const user = userEvent.setup();
+    await renderDiagnostic();
+
+    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+
+    const previewRegion = screen.getByRole('region', { name: 'Reference sound preview' });
+    expect(
+      within(previewRegion).getByText(getDomainSpec('frequency').intro.referenceSound)
+    ).toBeVisible();
+
+    const playPreview = within(previewRegion).getByRole('button', { name: 'Play Reference Sound' });
+    await click(user, playPreview);
+
+    expect(within(previewRegion).getByRole('button', { name: 'Playing Reference' })).toBeVisible();
+    const context = audioContextManager.getAudioContext();
+    const createBufferSource = Reflect.get(context!, 'createBufferSource') as ReturnType<
+      typeof vi.fn
+    >;
+    const previewSource = createBufferSource.mock.results.at(-1)?.value as AudioBufferSourceNode;
+    expect(previewSource.buffer).not.toBeNull();
+    expect(Reflect.get(previewSource, 'start')).toHaveBeenCalledOnce();
+
+    await click(user, screen.getByRole('button', { name: 'Skip — start scored trials' }));
+    expect(Reflect.get(previewSource, 'stop')).toHaveBeenCalledOnce();
+  });
+
+  it('shows non-spoiler reference context, plays the trial reference via button and R key, and badges the reference after feedback', async () => {
+    const user = userEvent.setup();
+    await renderDiagnostic();
+
+    await startScoredTrials(user);
+
+    const spec = getDomainSpec('frequency');
+    const exercise = spec.generateExercise(0.5, 0);
+    const refLabel = getReferenceInterval(exercise);
+
+    // Non-spoiler reference context is shown during the trial without leaking
+    // which interval is the reference or the post-feedback description.
+    const refContext = screen.getByLabelText('Reference sound context');
+    expect(refContext).toBeVisible();
+    expect(within(refContext).getByText(`Reference: ${spec.intro.referenceSound}`)).toBeVisible();
+    expect(refContext).not.toHaveTextContent(/Reference Interval [AB]/);
+    expect(screen.queryByText(/Flat response \(no EQ\)/)).not.toBeInTheDocument();
+
+    const context = audioContextManager.getAudioContext();
+    const createBufferSource = Reflect.get(context!, 'createBufferSource') as ReturnType<
+      typeof vi.fn
+    >;
+
+    // Play the changed interval, the reference via button, and the reference via R.
+    await click(
+      user,
+      screen.getByRole('button', { name: `Play Interval ${exercise.correctAnswer}` })
+    );
+    const changedSource = createBufferSource.mock.results.at(-1)?.value as AudioBufferSourceNode;
+    await act(async () => {
+      changedSource.onended?.(new Event('ended'));
+      await Promise.resolve();
+    });
+
+    await click(user, screen.getByRole('button', { name: 'Play Reference' }));
+    expect(screen.getByRole('button', { name: 'Playing Reference' })).toBeVisible();
+    const refSourceButton = createBufferSource.mock.results.at(-1)?.value as AudioBufferSourceNode;
+    expect(refSourceButton.buffer).not.toBe(changedSource.buffer);
+    await act(async () => {
+      refSourceButton.onended?.(new Event('ended'));
+      await Promise.resolve();
+    });
+
+    await keyboard(user, 'r');
+    expect(screen.getByRole('button', { name: 'Playing Reference' })).toBeVisible();
+    const refSourceKey = createBufferSource.mock.results.at(-1)?.value as AudioBufferSourceNode;
+    expect(refSourceKey.buffer).toBe(refSourceButton.buffer);
+
+    // Before answering, neither interval card reveals the Reference badge.
+    const refCard = screen.getByRole('group', { name: `Interval ${refLabel}` });
+    const changedCard = screen.getByRole('group', { name: `Interval ${exercise.correctAnswer}` });
+    expect(within(refCard).queryByText('Reference')).not.toBeInTheDocument();
+    expect(within(changedCard).queryByText('Reference')).not.toBeInTheDocument();
+
+    // After answering, the unchanged interval card displays the Reference badge.
+    await click(user, screen.getByRole('radio', { name: `Interval ${refLabel}` }));
+    expect(within(refCard).getByText('Reference')).toBeVisible();
+    expect(within(changedCard).queryByText('Reference')).not.toBeInTheDocument();
   });
 });
