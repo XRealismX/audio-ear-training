@@ -23,6 +23,13 @@ training domains.
 parameter (frequency, gain, time, etc.) that a user can reliably detect.
 Measured via adaptive staircase procedures.
 
+**Timbre Discrimination** : The ability to detect whether two sounds originate
+from the same or different sources, especially when the sources are acoustically
+similar. Measured by the **Timbre Discrimination** diagnostic battery.
+
+**Source Identification** : The ability to label which of a known set of sources
+produced a sound. Measured by the **Source Identification** diagnostic battery.
+
 **Exercise Module** : A self-contained training unit targeting a specific audio
 engineering skill (e.g., "EQ Trainer," "Dynamics Trainer"). Modules are
 composable and can be completed in any order.
@@ -56,7 +63,7 @@ at the listener's ear using a reference signal and calibrated measurement
 device.
 
 **Training Domain** : A high-level category of audio engineering hearing skill
-(Frequency, Dynamics, Spatial, Temporal, Spectral, Level, Pitch).
+(Frequency, Dynamics, Spatial, Temporal, Spectral, Level, Pitch, Timbre, Mix).
 
 **User Goal** : A declared learning objective (e.g., "improve compression
 hearing," "master EQ matching") that influences module selection and progression

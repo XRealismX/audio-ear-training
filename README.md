@@ -1,7 +1,7 @@
 # Audio Engineering Ear Training Platform
 
 An adaptive, local-first ear training platform for audio engineers. It diagnoses
-hearing and skill across seven domains, builds a personalized training path, and
+hearing and skill across nine domains, builds a personalized training path, and
 delivers deterministic EQ, dynamics, spatial, and level exercises with device
 calibration.
 
@@ -9,7 +9,7 @@ calibration.
 
 - **Complete user journey:** Landing → Onboarding → Diagnostic → Dashboard →
   Training → Settings
-- **Seven-domain diagnostic:** adaptive trials, threshold estimates, confidence
+- **Nine-domain diagnostic:** adaptive trials, threshold estimates, confidence
   intervals, and module recommendations
 - **Four MVP training modules:** EQ, Dynamics, Spatial, and Level/Loudness
 - **Professional audio path:** 48/96 kHz AudioContext, AudioWorklet, and

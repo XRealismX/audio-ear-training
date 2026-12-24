@@ -1,7 +1,7 @@
 /**
  * Domain test specifications for the diagnostic battery.
  *
- * Each of the 7 domains defines:
+ * Each of the 9 domains defines:
  *  - which progression engine it uses (QUEST / Staircase / AFC-3) and the
  *    guess rate implied by its interaction mode
  *  - a deterministic exercise generator: (level, seed) -> DiagnosticExercise
