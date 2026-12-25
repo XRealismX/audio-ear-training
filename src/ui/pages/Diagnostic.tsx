@@ -72,7 +72,6 @@ interface Feedback {
   correct: boolean;
   answer: DiagnosticInterval;
   selected: DiagnosticInterval;
-  difficulty: number;
   summary: string;
 }
 
@@ -271,13 +270,12 @@ export function Diagnostic() {
         correct: result.correct,
         answer: exercise.correctAnswer,
         selected: answer,
-        difficulty: exercise.level,
         summary,
       });
       const optionLabel = exercise.options
         ? ` (${exercise.options[Number(exercise.correctAnswer) - 1]})`
         : '';
-      const trialAnnouncement = `${result.correct ? 'Correct!' : 'Incorrect.'} The correct answer was ${exercise.correctAnswer}${optionLabel}. Difficulty ${Math.round(exercise.level * 100)} percent.`;
+      const trialAnnouncement = `${result.correct ? 'Correct!' : 'Incorrect.'} The correct answer was ${exercise.correctAnswer}${optionLabel}.`;
       lastTrialAnnouncementRef.current = trialAnnouncement;
       setAnnouncement(trialAnnouncement);
 
@@ -327,7 +325,6 @@ export function Diagnostic() {
         correct,
         answer: exercise.correctAnswer,
         selected: answer,
-        difficulty: exercise.level,
         summary,
       });
       const optionLabel = exercise.options
@@ -924,9 +921,7 @@ export function Diagnostic() {
                     >
                       {feedback.correct ? 'Correct!' : 'Incorrect'}
                     </p>
-                    <p className="text-sm text-slate-400 mt-1">
-                      {feedback.summary} · difficulty {(exercise.level * 100).toFixed(0)}%
-                    </p>
+                    <p className="text-sm text-slate-400 mt-1">{feedback.summary}</p>
                     {phase === 'practice' && (
                       <p className="text-sm text-slate-400 mt-2">
                         That is the end of the example. It is not recorded and does not affect your
@@ -974,8 +969,7 @@ export function Diagnostic() {
                       : 'border-red-900/50 bg-red-900/30 text-red-400'
                   )}
                 >
-                  {feedback.correct ? 'Correct!' : 'Incorrect.'} {feedback.summary} · difficulty{' '}
-                  {Math.round(feedback.difficulty * 100)}%
+                  {feedback.correct ? 'Correct!' : 'Incorrect.'} {feedback.summary}
                 </p>
               )}
               {lastEstimate && cardDomain && (
