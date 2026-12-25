@@ -38,7 +38,7 @@ test('landing through onboarding, diagnostic, training, settings, and reload kee
 
   const resultsHeading = page.getByRole('heading', { name: 'Diagnostic Complete' });
   const nextTrial = page.getByRole('button', { name: 'Next Trial', exact: true });
-  const skipIntro = page.getByRole('button', { name: 'Skip — start scored trials' });
+  const skipIntro = page.getByRole('button', { name: 'Skip to scored trials' });
   const choices = page.locator('input[data-diagnostic-choice]:not([disabled])');
 
   await page.getByRole('button', { name: 'Start Assessment' }).click();

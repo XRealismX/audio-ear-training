@@ -28,9 +28,9 @@ async function verifyDomainAudio(page: Page, domain: string) {
       () => (window as unknown as { __diagnosticBuffers: AudioBuffer[] }).__diagnosticBuffers.length
     );
     expect(count).toBe(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(
-      false
-    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    ).toBe(false);
     return;
   }
 
@@ -203,7 +203,7 @@ test('onboarding → ten-domain diagnostic → results → persistent dashboard'
       .getByRole('radio')
       .first();
     if (!(await choice.isVisible())) {
-      const skip = page.getByRole('button', { name: 'Skip — start scored trials' });
+      const skip = page.getByRole('button', { name: 'Skip to scored trials' });
       if (await skip.isVisible()) {
         await skip.click();
         continue;
@@ -229,7 +229,7 @@ test('onboarding → ten-domain diagnostic → results → persistent dashboard'
       await nextTrial.click();
     } else {
       // The final trial of a domain auto-advances to its intro screen.
-      const skip = page.getByRole('button', { name: 'Skip — start scored trials' });
+      const skip = page.getByRole('button', { name: 'Skip to scored trials' });
       await expect(choice.or(resultsHeading).or(skip)).toBeVisible({ timeout: 5000 });
     }
   }

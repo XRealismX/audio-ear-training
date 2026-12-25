@@ -120,7 +120,7 @@ describe('Diagnostic assessment', () => {
   /** Starts the battery and bypasses the per-domain intro screen (issue #21). */
   async function startScoredTrials(user: TestUser) {
     await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
-    await click(user, await screen.findByRole('button', { name: 'Skip — start scored trials' }));
+    await click(user, await screen.findByRole('button', { name: 'Skip to scored trials' }));
   }
 
   it('shows pending and current status for the ten-domain battery', async () => {
@@ -168,7 +168,7 @@ describe('Diagnostic assessment', () => {
     expect(screen.getAllByText('Complete')).toHaveLength(1);
     expect(screen.getAllByText('Pending')).toHaveLength(8);
 
-    await click(user, screen.getByRole('button', { name: 'Skip — start scored trials' }));
+    await click(user, screen.getByRole('button', { name: 'Skip to scored trials' }));
     expect(screen.getByRole('button', { name: 'Play Interval A' })).toBeVisible();
     // Visualizer hidden during trial (issue #27 fix)
     expect(screen.queryByTestId('lufs-value')).not.toBeInTheDocument();
@@ -347,7 +347,14 @@ describe('Diagnostic assessment', () => {
       screen.queryByRole('radiogroup', { name: 'Which interval changed?' })
     ).not.toBeInTheDocument();
 
-    await click(user, screen.getByRole('button', { name: 'Try an example trial (not scored)' }));
+    const exampleButton = screen.getByRole('button', { name: 'Try an example' });
+    const skipButton = screen.getByRole('button', { name: 'Skip to scored trials' });
+    expect(exampleButton).toBeVisible();
+    expect(exampleButton).toHaveClass('whitespace-nowrap');
+    expect(skipButton).toBeVisible();
+    expect(skipButton).toHaveClass('whitespace-nowrap');
+
+    await click(user, exampleButton);
 
     expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
     expect(screen.getByText(/Example — not scored/)).toBeVisible();
@@ -389,7 +396,7 @@ describe('Diagnostic assessment', () => {
     expect(previewSource.buffer).not.toBeNull();
     expect(Reflect.get(previewSource, 'start')).toHaveBeenCalledOnce();
 
-    await click(user, screen.getByRole('button', { name: 'Skip — start scored trials' }));
+    await click(user, screen.getByRole('button', { name: 'Skip to scored trials' }));
     expect(Reflect.get(previewSource, 'stop')).toHaveBeenCalledOnce();
   });
 
@@ -483,7 +490,7 @@ describe('Diagnostic assessment', () => {
 
     await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
     expect(screen.getByRole('region', { name: 'Example source preview' })).toBeVisible();
-    await click(user, screen.getByRole('button', { name: 'Skip — start scored trials' }));
+    await click(user, screen.getByRole('button', { name: 'Skip to scored trials' }));
 
     expect(screen.getByRole('radiogroup', { name: 'Which source was played?' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Play Source' })).toBeVisible();
