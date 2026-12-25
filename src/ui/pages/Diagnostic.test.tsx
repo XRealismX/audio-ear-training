@@ -145,7 +145,13 @@ describe('Diagnostic assessment', () => {
     for (let trial = 0; trial < 30; trial++) {
       await click(user, screen.getByRole('radio', { name: 'Interval A' }));
       const nextTrial = screen.queryByRole('button', { name: 'Next Trial' });
-      if (!nextTrial) break;
+      if (!nextTrial) {
+        expect(
+          screen.getByRole('heading', { name: 'Frequency Discrimination complete' })
+        ).toBeVisible();
+        expect(screen.queryByText(/difficulty \d+%/i)).not.toBeInTheDocument();
+        break;
+      }
       await click(user, nextTrial);
     }
 
@@ -184,6 +190,12 @@ describe('Diagnostic assessment', () => {
     await click(user, screen.getByRole('radio', { name: `Interval ${incorrectAnswer}` }));
 
     expect(screen.getByRole('status')).toHaveTextContent(/Incorrect/);
+    expect(screen.getByRole('status')).not.toHaveTextContent(/difficulty/i);
+    expect(screen.getByText(`The changed interval was ${correctAnswer}`)).toBeVisible();
+    expect(screen.queryByText(/difficulty \d+%/i)).not.toBeInTheDocument();
+    expect(trials).toHaveLength(1);
+    expect(trials[0].difficultyLevel).toBeCloseTo(0.5, 5);
+    expect(trials[0].difficulty).toBeDefined();
     const correctCard = screen.getByRole('group', { name: `Interval ${correctAnswer}` });
     expect(within(correctCard).getByText('Correct answer')).toBeVisible();
     const selectedCard = screen.getByRole('group', { name: `Interval ${incorrectAnswer}` });
@@ -363,6 +375,8 @@ describe('Diagnostic assessment', () => {
 
     await click(user, screen.getByRole('radio', { name: 'Interval A' }));
     expect(screen.getByRole('status')).toHaveTextContent(/not scored/i);
+    expect(screen.getByRole('status')).not.toHaveTextContent(/difficulty \d+ percent/i);
+    expect(screen.queryByText(/difficulty \d+%/i)).not.toBeInTheDocument();
     expect(trials).toHaveLength(0);
 
     await click(user, screen.getByRole('button', { name: 'Start scored trials' }));
