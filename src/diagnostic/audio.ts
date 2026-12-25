@@ -2,6 +2,7 @@ import type {
   AudioBufferSpec,
   BiquadFilterType,
   DiagnosticDomain,
+  EverydaySourceCategory,
   TimbreCategory,
 } from '@/audio/types';
 import { renderAudioBuffer, renderExercisePair } from '@/audio/render/exercise-renderer';
@@ -222,8 +223,8 @@ function diagnosticAudioSpecs(exercise: DiagnosticExercise): {
         generator: {
           type: 'stem',
           stemId: String(exercise.stimulus.sourceStemId),
-          category: String(exercise.stimulus.category) as TimbreCategory,
-          duration: 1.5,
+          category: String(exercise.stimulus.category) as EverydaySourceCategory,
+          duration: 2.0,
           seed: exercise.seed,
           variation: Number(exercise.stimulus.variation ?? 0),
         },

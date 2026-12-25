@@ -51,3 +51,21 @@ No new audio assets (existing `public/stems/` pool).
   2026-12-24); they are a judgment call and should be revisited with data.
 - ADR-0003 stays valid everywhere except the timbre row, which now reads
   "Timbre Discrimination → QUEST; Source Identification → FSRS".
+
+## Addendum (2026-12-25 — Issue #56)
+After shipping the split, Source Identification's shared 16-stem pool (mic
+placements, amp models, synth patches, instruments) was found to test gear
+terminology rather than general listening ability on a placement diagnostic.
+
+- Source Identification now uses an independent 16-sound everyday catalog
+  (`EVERYDAY_SOURCES` in `src/diagnostic/everyday-sources.ts`), grouped into
+  four balanced categories of four: **household**, **animal**, **vehicle**, and
+  **environment**.
+- The 16 recordings live in `public/stems/everyday/` as mono 48 kHz / 24-bit
+  PCM WAVs trimmed to 2.0 s and peak-normalized to -3 dBFS. All recordings are
+  sourced from Wikimedia Commons under **CC0 1.0** or **Public domain**; full
+  provenance (source URL, license, trim range, date accessed) is recorded in
+  `public/stems/everyday/MANIFEST.json`.
+- **Timbre Discrimination**, the shared 16-stem `public/stems/*.wav` library,
+  `TIMBRE_SOURCES`, the timbre training module, the 4AFC format, and FSRS
+  scheduling remain completely unchanged.

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderAudioBuffer } from './exercise-renderer';
-import { preloadPrerecordedStems } from './stem-library';
+import { EVERYDAY_STEM_IDS, PRERECORDED_STEM_IDS, preloadPrerecordedStems } from './stem-library';
 
 function energy(samples: Float32Array): number {
   return samples.reduce((total, sample) => total + sample * sample, 0);
@@ -43,9 +43,24 @@ describe('pre-recorded stem rendering', () => {
       },
       processingChain: [],
     });
+    const renderedEveryday = renderAudioBuffer(context, {
+      generator: {
+        type: 'stem',
+        stemId: 'everyday/doorbell',
+        category: 'household',
+        duration: 0.05,
+        seed: 4,
+        variation: 0,
+      },
+      processingChain: [],
+    });
 
     expect(fetch).toHaveBeenCalledWith('/stems/close-mic.wav');
-    expect(decodeAudioData).toHaveBeenCalledTimes(16);
+    expect(fetch).toHaveBeenCalledWith('/stems/everyday/doorbell.wav');
+    expect(decodeAudioData).toHaveBeenCalledTimes(
+      PRERECORDED_STEM_IDS.length + EVERYDAY_STEM_IDS.length
+    );
     expect(energy(rendered.samples)).toBeGreaterThan(0);
+    expect(energy(renderedEveryday.samples)).toBeGreaterThan(0);
   });
 });

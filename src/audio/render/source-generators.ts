@@ -1,4 +1,10 @@
-import type { AudioGeneratorSpec, MixTrackSpec, OscillatorType, TimbreCategory } from '../types';
+import type {
+  AudioGeneratorSpec,
+  EverydaySourceCategory,
+  MixTrackSpec,
+  OscillatorType,
+  TimbreCategory,
+} from '../types';
 import { applyBiquad, biquadCoeffsRBJ } from '../dsp/typescript/biquad';
 import { mulberry32 } from '@/progression/rng';
 import { getPrerecordedStem, type PrerecordedStem } from './stem-library';
@@ -86,7 +92,18 @@ export function generateOscillatorSource(
   return output;
 }
 
-function stemFundamental(stemId: string, category: TimbreCategory): number {
+function stemFundamental(
+  stemId: string,
+  category: TimbreCategory | EverydaySourceCategory
+): number {
+  if (
+    category === 'household' ||
+    category === 'animal' ||
+    category === 'vehicle' ||
+    category === 'environment'
+  ) {
+    return 110 + (hashString(stemId) % 330);
+  }
   if (category === 'instrument') {
     if (stemId.includes('bass')) return 82.41;
     if (stemId.includes('drum')) return 65;
@@ -104,11 +121,30 @@ function generateRecordedStemSource(
   sampleRate: number
 ): Float32Array {
   const output = new Float32Array(length);
+  const duration = length / sampleRate;
+
+  // Everyday recordings (Source Identification) play back cleanly without
+  // timbre-stem lowpass dulling or modulo looping.
+  if (spec.stemId.startsWith('everyday/')) {
+    const srcLen = recording.samples.length;
+    for (let index = 0; index < length; index++) {
+      const time = index / sampleRate;
+      const position = time * recording.sampleRate;
+      if (position >= srcLen - 1) break;
+      const earlier = Math.floor(position);
+      const fraction = position - earlier;
+      const sample =
+        recording.samples[earlier] +
+        (recording.samples[earlier + 1] - recording.samples[earlier]) * fraction;
+      output[index] = sample * envelope(time, duration, 0.004, 0.04);
+    }
+    return output;
+  }
+
   const rng = mulberry32((spec.seed ?? 1) ^ hashString(spec.stemId));
   const variation = Math.min(1, Math.max(0, spec.variation ?? 0));
   const playbackRate = 1 + variation * 0.025;
   const modulationPhase = rng() * Math.PI * 2;
-  const duration = length / sampleRate;
   let filtered = 0;
   const tone = /far|ambient|warm|soft/.test(spec.stemId) ? 0.35 : 0.75;
 

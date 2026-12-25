@@ -107,8 +107,12 @@ resolution is hardware/browser dependent.
 Sixteen original mono source stems live in `public/stems/` at 48 kHz/24-bit.
 `stem-library.ts` fetches and decodes them during audio initialization, while
 `source-generators.ts` applies seeded variations and retains a deterministic
-procedural fallback when recordings cannot be loaded. The WAV assets are copied
-into the production artifact and precached by the service worker.
+procedural fallback when recordings cannot be loaded. Sixteen additional CC0 /
+Public domain everyday recordings live in `public/stems/everyday/` at
+48 kHz/24-bit (with provenance in `public/stems/everyday/MANIFEST.json`) and
+power the Source Identification diagnostic independently of `TIMBRE_SOURCES`.
+The WAV assets are copied into the production artifact and precached by the
+service worker.
 
 ### Compatibility graph
 

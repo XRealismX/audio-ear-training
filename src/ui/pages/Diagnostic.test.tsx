@@ -9,7 +9,12 @@ import { UserProvider } from '../app/providers/UserProvider';
 import { audioContextManager } from '@/audio/graph/audio-context';
 import type { CalibrationProfile, Trial, UserProfile } from '@/audio/types';
 import { repositories } from '@/storage/db';
-import { DiagnosticBattery, getDomainSpec, getReferenceInterval } from '@/diagnostic';
+import {
+  DiagnosticBattery,
+  EVERYDAY_SOURCES,
+  getDomainSpec,
+  getReferenceInterval,
+} from '@/diagnostic';
 
 const calibrationProfile: CalibrationProfile = {
   id: 'profile-1',
@@ -524,12 +529,20 @@ describe('Diagnostic assessment', () => {
 
     await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
     expect(screen.getByRole('region', { name: 'Example source preview' })).toBeVisible();
+    expect(screen.getByText(/everyday sound families/i)).toBeVisible();
+    expect(screen.queryByText(/mic(?:rophone)? placement/i)).not.toBeInTheDocument();
     await click(user, screen.getByRole('button', { name: 'Skip to scored trials' }));
 
     expect(screen.getByRole('radiogroup', { name: 'Which source was played?' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Play Source' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Play Reference' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(4);
+    const everydayLabels = new Set(EVERYDAY_SOURCES.map((source) => source.label));
+    for (const radio of radios) {
+      const labelText = radio.closest('label')?.textContent?.replace(/^[1-4]\s*—\s*/, '') ?? '';
+      expect(everydayLabels.has(labelText)).toBe(true);
+    }
 
     await keyboard(user, 'r');
     expect(screen.getByRole('button', { name: 'Playing Source' })).toBeVisible();

@@ -17,6 +17,27 @@ export const PRERECORDED_STEM_IDS = [
   'instrument-drums',
 ] as const;
 
+export const EVERYDAY_STEM_IDS = [
+  'everyday/doorbell',
+  'everyday/door-knock',
+  'everyday/alarm-clock-ticking',
+  'everyday/telephone',
+  'everyday/dog-bark',
+  'everyday/cat-meow',
+  'everyday/rooster-crow',
+  'everyday/bird-singing',
+  'everyday/car-horn',
+  'everyday/train-horn',
+  'everyday/bicycle-bell',
+  'everyday/emergency-siren',
+  'everyday/thunder',
+  'everyday/water-waves',
+  'everyday/rain',
+  'everyday/church-bells',
+] as const;
+
+const ALL_STEM_IDS: readonly string[] = [...PRERECORDED_STEM_IDS, ...EVERYDAY_STEM_IDS];
+
 export interface PrerecordedStem {
   samples: Float32Array;
   sampleRate: number;
@@ -33,7 +54,7 @@ export function getPrerecordedStem(stemId: string): PrerecordedStem | undefined 
 export function preloadPrerecordedStems(context: AudioContext): Promise<void> {
   if (loading) return loading;
   loading = Promise.all(
-    PRERECORDED_STEM_IDS.map(async (stemId) => {
+    ALL_STEM_IDS.map(async (stemId) => {
       const response = await fetch(`/stems/${stemId}.wav`);
       if (response.ok === false) throw new Error(`Unable to load source stem: ${stemId}`);
       const encoded = await response.arrayBuffer();
