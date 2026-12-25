@@ -23,7 +23,6 @@ import {
   DiagnosticBattery,
   DOMAIN_SPEC,
   getDomainSpec,
-  getReferenceInterval,
   describeThreshold,
   MODULE_DISPLAY_NAMES,
   diagnosticIntervals,
@@ -125,15 +124,8 @@ export function Diagnostic() {
   const currentDomain = battery.currentDomain();
   const cardDomain = phase === 'domainDone' ? completedDomain : currentDomain;
   const currentSpec = cardDomain ? getDomainSpec(cardDomain) : null;
-  const trialReferenceInterval = exercise ? getReferenceInterval(exercise) : null;
-  const trialReferenceBuffer =
-    trialReferenceInterval !== null ? buffers[trialReferenceInterval] : undefined;
   const activeVisualBuffer =
-    playingTarget === 'reference'
-      ? (trialReferenceBuffer ?? null)
-      : playingTarget
-        ? (buffers[playingTarget] ?? null)
-        : null;
+    playingTarget && playingTarget !== 'reference' ? (buffers[playingTarget] ?? null) : null;
 
   const stopPlayback = useCallback(() => {
     const source = activeSourceRef.current;
@@ -197,10 +189,6 @@ export function Diagnostic() {
     },
     [buffers, playBuffer]
   );
-
-  const playTrialReference = useCallback(() => {
-    playBuffer(trialReferenceBuffer, 'reference');
-  }, [playBuffer, trialReferenceBuffer]);
 
   const playIntroReference = useCallback(() => {
     if (!currentDomain || !audioContext) return;
@@ -392,11 +380,6 @@ export function Diagnostic() {
           playInterval('1');
           return;
         }
-        if (currentSpec.interactionMode === 'ab') {
-          event.preventDefault();
-          playTrialReference();
-          return;
-        }
       }
       const directIndex =
         currentSpec.interactionMode === 'ab'
@@ -437,7 +420,6 @@ export function Diagnostic() {
     handleAnswer,
     handlePracticeAnswer,
     playInterval,
-    playTrialReference,
   ]);
 
   useLayoutEffect(() => {
@@ -763,7 +745,9 @@ export function Diagnostic() {
               <p className="text-xs text-slate-500">{currentSpec.intro.listenFor}</p>
               <p className="text-xs text-slate-500">
                 {currentSpec.interactionMode === 'ab'
-                  ? 'Keyboard: R plays the reference, Space or Enter plays the selected interval. Use A/B to choose and arrow keys to move between choices.'
+                  ? currentSpec.referenceMode === 'fixed-a'
+                    ? 'Keyboard: R plays Interval A (reference), Space or Enter plays the selected interval. Use A/B to choose and arrow keys to move between choices.'
+                    : 'Keyboard: Space or Enter plays the selected interval. Use A/B to choose and arrow keys to move between choices.'
                   : currentSpec.interactionMode === 'afc4'
                     ? 'Keyboard: R, Space, or Enter plays the source. Use 1–4 (or A–D) to choose and arrow keys to move between choices.'
                     : 'Keyboard: Space or Enter plays the selected interval. Use 1–3 to choose and arrow keys to move between choices.'}
@@ -786,18 +770,6 @@ export function Diagnostic() {
                   </button>
                 ) : (
                   <>
-                    {currentSpec.interactionMode === 'ab' &&
-                      currentSpec.referenceMode === 'randomized' && (
-                        <button
-                          type="button"
-                          onClick={playTrialReference}
-                          disabled={!trialReferenceBuffer || playingTarget !== null}
-                          className="py-2 px-4 bg-sky-950 hover:bg-sky-900 border border-sky-700 text-sky-200 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors"
-                        >
-                          <Volume2 className="inline h-4 w-4 mr-2" aria-hidden="true" />
-                          {playingTarget === 'reference' ? 'Playing Reference' : 'Play Reference'}
-                        </button>
-                      )}
                     {diagnosticIntervals(currentSpec.interactionMode).map((label) => {
                       const isFirst = label === diagnosticIntervals(currentSpec.interactionMode)[0];
                       return (

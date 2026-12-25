@@ -358,6 +358,7 @@ describe('Diagnostic assessment', () => {
 
     expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
     expect(screen.getByText(/Example — not scored/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Play Reference' })).not.toBeInTheDocument();
     expect(screen.getByText('0/30 trials')).toBeVisible();
 
     await click(user, screen.getByRole('radio', { name: 'Interval A' }));
@@ -400,7 +401,7 @@ describe('Diagnostic assessment', () => {
     expect(Reflect.get(previewSource, 'stop')).toHaveBeenCalledOnce();
   });
 
-  it('shows non-spoiler reference context, plays the trial reference via button and R key, and badges the reference after feedback', async () => {
+  it('shows non-spoiler reference context without in-trial reference playback and badges the reference after feedback', async () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
@@ -411,19 +412,26 @@ describe('Diagnostic assessment', () => {
     const refLabel = getReferenceInterval(exercise);
 
     // Non-spoiler reference context is shown during the trial without leaking
-    // which interval is the reference or the post-feedback description.
+    // which interval is the reference or claiming the reference can be replayed.
     const refContext = screen.getByLabelText('Reference sound context');
     expect(refContext).toBeVisible();
     expect(within(refContext).getByText(`Reference: ${spec.intro.referenceSound}`)).toBeVisible();
     expect(refContext).not.toHaveTextContent(/Reference Interval [AB]/);
+    expect(refContext).not.toHaveTextContent(/Replay the reference/i);
     expect(screen.queryByText(/Flat response \(no EQ\)/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Play Reference' })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Keyboard: Space or Enter plays the selected interval. Use A/B to choose and arrow keys to move between choices.'
+      )
+    ).toBeVisible();
 
     const context = audioContextManager.getAudioContext();
     const createBufferSource = Reflect.get(context!, 'createBufferSource') as ReturnType<
       typeof vi.fn
     >;
 
-    // Play the changed interval, the reference via button, and the reference via R.
+    // Play the changed interval, then verify R does not start trial-reference playback.
     await click(
       user,
       screen.getByRole('button', { name: `Play Interval ${exercise.correctAnswer}` })
@@ -433,20 +441,11 @@ describe('Diagnostic assessment', () => {
       changedSource.onended?.(new Event('ended'));
       await Promise.resolve();
     });
-
-    await click(user, screen.getByRole('button', { name: 'Play Reference' }));
-    expect(screen.getByRole('button', { name: 'Playing Reference' })).toBeVisible();
-    const refSourceButton = createBufferSource.mock.results.at(-1)?.value as AudioBufferSourceNode;
-    expect(refSourceButton.buffer).not.toBe(changedSource.buffer);
-    await act(async () => {
-      refSourceButton.onended?.(new Event('ended'));
-      await Promise.resolve();
-    });
+    const callCountBeforeR = createBufferSource.mock.calls.length;
 
     await keyboard(user, 'r');
-    expect(screen.getByRole('button', { name: 'Playing Reference' })).toBeVisible();
-    const refSourceKey = createBufferSource.mock.results.at(-1)?.value as AudioBufferSourceNode;
-    expect(refSourceKey.buffer).toBe(refSourceButton.buffer);
+    expect(createBufferSource.mock.calls.length).toBe(callCountBeforeR);
+    expect(screen.queryByRole('button', { name: 'Playing Reference' })).not.toBeInTheDocument();
 
     // Before answering, neither interval card reveals the Reference badge.
     const refCard = screen.getByRole('group', { name: `Interval ${refLabel}` });
@@ -478,6 +477,11 @@ describe('Diagnostic assessment', () => {
     const cardB = screen.getByRole('group', { name: 'Interval B' });
     expect(within(cardA).getByText('Reference')).toBeVisible();
     expect(within(cardB).queryByText('Reference')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Keyboard: R plays Interval A (reference), Space or Enter plays the selected interval. Use A/B to choose and arrow keys to move between choices.'
+      )
+    ).toBeVisible();
 
     await keyboard(user, 'r');
     expect(screen.getByRole('button', { name: 'Playing Interval A' })).toBeVisible();
