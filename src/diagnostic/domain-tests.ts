@@ -148,7 +148,7 @@ const STANDARD_AB_UI: DomainUiSpec = {
   trialPrompt: 'Listen to both intervals — which one contains the change?',
   answerGroupLabel: 'Which interval changed?',
   referenceContextHint:
-    'One of Interval A or B matches the reference; the other contains the change. Replay the reference anytime to refresh your ear.',
+    'One of Interval A or B matches the reference; the other contains the change.',
   formatChoiceLabel: (label) => `Interval ${label}`,
   formatAnswerSummary: (exercise) => `The changed interval was ${exercise.correctAnswer}`,
 };
