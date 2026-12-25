@@ -708,19 +708,23 @@ export function Diagnostic() {
                       : 'Play Reference Sound'}
                 </button>
               </div>
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <button
-                  onClick={startPractice}
-                  className="px-6 py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg text-sm"
-                >
-                  Try an example trial (not scored)
-                </button>
-                <button
-                  onClick={startDomain}
-                  className="px-6 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium rounded-lg text-sm"
-                >
-                  Skip — start scored trials
-                </button>
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={startPractice}
+                    className="shrink-0 whitespace-nowrap px-5 py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-semibold rounded-lg text-sm"
+                  >
+                    Try an example
+                  </button>
+                  <button
+                    type="button"
+                    onClick={startDomain}
+                    className="shrink-0 whitespace-nowrap px-5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium rounded-lg text-sm"
+                  >
+                    Skip to scored trials
+                  </button>
+                </div>
                 <p className="text-xs text-slate-500">
                   The example walks you through one trial at an easy difficulty and reveals the
                   correct answer with an explanation. It never counts toward your score.
