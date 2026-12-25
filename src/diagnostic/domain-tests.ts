@@ -18,10 +18,13 @@ import {
   TIMBRE_CATEGORIES,
   TIMBRE_CATEGORY_LABELS,
   TIMBRE_SIMILARITY_LADDERS,
-  TIMBRE_SOURCES,
   findTimbreSourceByStem,
-  type TimbreSource,
 } from '@/modules/timbre/sources';
+import {
+  EVERYDAY_CATEGORY_LABELS,
+  EVERYDAY_SOURCES,
+  INTERLEAVED_EVERYDAY_POOL,
+} from './everyday-sources';
 
 // ============================================================================
 // Types
@@ -226,9 +229,9 @@ function checkMultipleChoice(exercise: DiagnosticExercise, response: UserRespons
   );
 }
 
-function shuffledSourceOptions(
-  sources: readonly TimbreSource[],
-  target: TimbreSource,
+function shuffledSourceOptions<T extends { itemId: string; label: string }>(
+  sources: readonly T[],
+  target: T,
   rng: () => number
 ): { options: string[]; correctIndex: number } {
   const options = sources.map((source) => source.label);
@@ -241,22 +244,6 @@ function shuffledSourceOptions(
   }
   return { options, correctIndex };
 }
-
-// Round-robin interleave all 16 stems across the 4 categories so even an
-// 8-trial session hits every category twice and all 16 appear before repeating.
-const INTERLEAVED_SOURCE_POOL: readonly string[] = (() => {
-  const grouped = TIMBRE_CATEGORIES.map((category) =>
-    TIMBRE_SOURCES.filter((source) => source.category === category).map((source) => source.itemId)
-  );
-  const maxLen = Math.max(...grouped.map((items) => items.length));
-  const pool: string[] = [];
-  for (let slot = 0; slot < maxLen; slot++) {
-    for (const group of grouped) {
-      if (slot < group.length) pool.push(group[slot]);
-    }
-  }
-  return pool;
-})();
 
 // ============================================================================
 // The 10 domain specs
@@ -658,22 +645,22 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     domain: 'source-identification',
     name: 'Source Identification',
     description:
-      '4AFC source identification across mic placements, amp models, synth patches, and instruments',
+      '4AFC source identification across familiar household, animal, transit, and environmental sounds',
     intro: {
       whatYouHear:
-        'A single short recording drawn from one of four families: microphone placements, amplifier models, synth patches, or instruments.',
+        'A single short recording drawn from one of four everyday sound families: household sounds, animals, vehicles & transit, or environment & weather.',
       whatChanges:
-        'Each trial presents a different source from the 16-stem library and asks you to identify it from the four options in its family.',
+        'Each trial plays a different everyday recording from the 16-sound library and asks you to identify it from the four options in its family.',
       listenFor:
-        'Distinctive tonal cues such as room distance, overdrive harmonics, envelope shape, or acoustic body resonance.',
+        'Distinctive acoustic cues such as rhythmic patterns, pitch contours, metallic resonances, or broadband texture.',
       howToAnswer: 'Select which of the four options (1–4) matches the sound you heard.',
-      referenceSound: 'Example source recording from the 16-stem library.',
+      referenceSound: 'Example everyday sound recording from the 16-sound library.',
     },
     engineType: 'fsrs',
     guessRate: 0.25,
     interactionMode: 'afc4',
     referenceMode: 'none',
-    itemPool: INTERLEAVED_SOURCE_POOL,
+    itemPool: INTERLEAVED_EVERYDAY_POOL,
     ui: {
       trialPrompt: 'Listen to the sound — which source produced it?',
       answerGroupLabel: 'Which source was played?',
@@ -694,13 +681,13 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
     }),
     generateExercise: (level, seed, difficulty = {}) => {
       const rng = mulberry32(seed ^ 0x50c1);
-      const scheduled = TIMBRE_SOURCES.find((source) => source.itemId === difficulty.itemId);
-      const target = scheduled ?? TIMBRE_SOURCES[Math.floor(rng() * TIMBRE_SOURCES.length)];
-      const categorySources = TIMBRE_SOURCES.filter(
+      const scheduled = EVERYDAY_SOURCES.find((source) => source.itemId === difficulty.itemId);
+      const target = scheduled ?? EVERYDAY_SOURCES[Math.floor(rng() * EVERYDAY_SOURCES.length)];
+      const categorySources = EVERYDAY_SOURCES.filter(
         (source) => source.category === target.category
       );
       const { options, correctIndex } = shuffledSourceOptions(categorySources, target, rng);
-      const categoryLabel = TIMBRE_CATEGORY_LABELS[target.category];
+      const categoryLabel = EVERYDAY_CATEGORY_LABELS[target.category];
       return {
         domain: 'source-identification',
         seed,
@@ -715,7 +702,7 @@ export const DOMAIN_TESTS: DomainTestSpec[] = [
           sourceLabel: target.label,
           variation: 0,
         },
-        referenceDescription: `${categoryLabel} source`,
+        referenceDescription: categoryLabel,
         testDescription: `Source: ${target.label} (${categoryLabel})`,
       };
     },

@@ -6,6 +6,7 @@
  *  - `recommendModules`: priority-ranked module recommendations
  */
 
+export * from './everyday-sources';
 export * from './domain-tests';
 export * from './recommendations';
 export * from './battery';

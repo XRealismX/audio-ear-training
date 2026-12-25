@@ -4,6 +4,7 @@ import {
   TIMBRE_SIMILARITY_LADDERS,
   TIMBRE_SOURCES,
 } from '@/modules/timbre/sources';
+import { EVERYDAY_SOURCES } from './everyday-sources';
 import {
   DOMAIN_TESTS,
   DOMAIN_SPEC,
@@ -215,12 +216,29 @@ describe('domain test specifications', () => {
     expect(spec.levelToPhysical(0).value).toBe(6);
   });
 
-  it('source-identification covers all 16 stems, honors scheduled itemId, and validates 4AFC choices', () => {
+  it('source-identification uses an independent 16-sound everyday pool with no gear jargon', () => {
     const spec = getDomainSpec('source-identification');
     expect(spec.itemPool).toHaveLength(16);
     expect(new Set(spec.itemPool).size).toBe(16);
 
-    for (const source of TIMBRE_SOURCES) {
+    const timbreItemIds = new Set(TIMBRE_SOURCES.map((source) => source.itemId));
+    const timbreStemIds = new Set(TIMBRE_SOURCES.map((source) => source.stemId));
+    for (const source of EVERYDAY_SOURCES) {
+      expect(timbreItemIds.has(source.itemId)).toBe(false);
+      expect(timbreStemIds.has(source.stemId)).toBe(false);
+    }
+
+    const introText = [
+      spec.description,
+      spec.intro.whatYouHear,
+      spec.intro.whatChanges,
+      spec.intro.listenFor,
+      spec.intro.howToAnswer,
+      spec.intro.referenceSound,
+    ].join(' ');
+    expect(introText).not.toMatch(/mic(?:rophone)? placement|amp(?:lifier)? model|synth patch/i);
+
+    for (const source of EVERYDAY_SOURCES) {
       const ex = spec.generateExercise(0.5, 9, { itemId: source.itemId });
       expect(ex.stimulus.itemId).toBe(source.itemId);
       expect(ex.stimulus.category).toBe(source.category);

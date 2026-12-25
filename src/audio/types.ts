@@ -163,6 +163,7 @@ export interface AudioBufferSpec {
 
 export type PitchTimbre = 'sine' | 'piano' | 'voice';
 export type TimbreCategory = 'mic-placement' | 'amp-sim' | 'synth-patch' | 'instrument';
+export type EverydaySourceCategory = 'household' | 'animal' | 'vehicle' | 'environment';
 
 export interface MixTrackSpec {
   id: string;
@@ -195,7 +196,7 @@ export type AudioGeneratorSpec =
   | {
       type: 'stem';
       stemId: string;
-      category: TimbreCategory;
+      category: TimbreCategory | EverydaySourceCategory;
       duration: number;
       seed?: number;
       /** Seeded generative variation applied around the source recording's timbre. */
