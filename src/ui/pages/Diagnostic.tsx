@@ -36,7 +36,6 @@ import {
   renderDiagnosticReference,
 } from '@/diagnostic/audio';
 import { audioContextManager, startAudioBufferSource } from '@/audio/graph/audio-context';
-import { AudioVisualizer } from '../components/audio/AudioVisualizer';
 import { LevelMeters } from '../components/audio/LevelMeters';
 import { SpatialVisualizer } from '../components/audio/SpatialVisualizer';
 
@@ -895,12 +894,8 @@ export function Diagnostic() {
                 })}
               </div>
 
-              {/* DAW-style visual feedback: shown after answer to confirm what
-                  the correct stimulus looked like. Hidden during listening to
-                  avoid giving away the answer (issue #27). */}
               {feedback && (
                 <>
-                  <AudioVisualizer playbackKey={playingTarget} />
                   {currentSpec.domain === 'spatial' && (
                     <SpatialVisualizer buffer={activeVisualBuffer} />
                   )}

@@ -316,26 +316,42 @@ describe('Diagnostic assessment', () => {
     expect(Reflect.get(source, 'start')).toHaveBeenCalledOnce();
   });
 
-  it('hides DAW-style visual feedback during trial, shows after answer (issue #27)', async () => {
+  it('never renders the real-time audio analysis visualizer in any diagnostic phase', async () => {
     const user = userEvent.setup();
     await renderDiagnostic();
 
-    await startScoredTrials(user);
-
-    // During trial: no visual feedback (issue #27 fix)
+    // Idle
     expect(
       screen.queryByRole('region', { name: 'Real-time audio analysis' })
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Which interval changed?' })).toBeVisible();
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
 
-    // Answer the trial - visual feedback should appear
+    // Intro
+    await click(user, await screen.findByRole('button', { name: 'Start Assessment' }));
+    expect(
+      screen.queryByRole('region', { name: 'Real-time audio analysis' })
+    ).not.toBeInTheDocument();
+
+    // Example trial (before and after answer)
+    await click(user, screen.getByRole('button', { name: 'Try an example' }));
+    expect(
+      screen.queryByRole('region', { name: 'Real-time audio analysis' })
+    ).not.toBeInTheDocument();
     await click(user, screen.getByRole('radio', { name: 'Interval A' }));
+    expect(
+      screen.queryByRole('region', { name: 'Real-time audio analysis' })
+    ).not.toBeInTheDocument();
 
-    // After answer: visual feedback should now be visible (while feedback is shown)
-    expect(screen.getByRole('region', { name: 'Real-time audio analysis' })).toBeVisible();
+    // Scored trial (before and after answer)
+    await click(user, screen.getByRole('button', { name: 'Start scored trials' }));
+    expect(
+      screen.queryByRole('region', { name: 'Real-time audio analysis' })
+    ).not.toBeInTheDocument();
+    await click(user, screen.getByRole('radio', { name: 'Interval A' }));
+    expect(
+      screen.queryByRole('region', { name: 'Real-time audio analysis' })
+    ).not.toBeInTheDocument();
 
-    // Click Next Trial to advance - feedback clears, visualizer hides again
+    // Next trial
     await click(user, screen.getByRole('button', { name: 'Next Trial' }));
     expect(
       screen.queryByRole('region', { name: 'Real-time audio analysis' })
